@@ -309,7 +309,18 @@ var Electorate = {
         if(!context&&typeof PrimaryNative!=='undefined'&&PrimaryNative.active())return PrimaryNative.voterResponse(county,group,PrimaryNative.groupBase(county,group),0.43);
         var primary=!!(context&&context.primary),model=context&&context.model||this.prepare(),g=model.groups[group],reference=primary?model.candidates.map(function(){return 0;}):this.reference[group]||g.scores,self=this;
         var overlay=INTEREST_GROUPS[group].category==='Racial/Ethnic'?this.overlay(county,context):null;
-        var logs=base.map(function(v,i){var party=model.candidates[i].party;return Math.log(Math.max(1e-9,v))+self.tuning.policy*((g.scores[i]-reference[i])*(overlay?0.6:1)+(overlay?0.4*overlay.delta[i]:0))+(primary?0:Math.log(Math.max(0.02,(county.v[party]||0)+0.1)/Math.max(0.02,(county.simulationBaseV[party]||0)+0.1)));});
+        var logs=base.map(function(v,i){var candidate=model.candidates[i],party=candidate.party;
+            var result=Math.log(Math.max(1e-9,v))+self.tuning.policy*((g.scores[i]-reference[i])*(overlay?0.6:1)+(overlay?0.4*overlay.delta[i]:0))+(primary?0:Math.log(Math.max(0.02,(county.v[party]||0)+0.1)/Math.max(0.02,(county.simulationBaseV[party]||0)+0.1)));
+            if(!primary&&typeof Favorability!=='undefined'){
+                model.nameIdBaselines=model.nameIdBaselines||{};
+                if(model.nameIdBaselines[candidate.id]===undefined){var profile=Favorability.profile(candidate);model.nameIdBaselines[candidate.id]=profile[0]+profile[1];}
+                result+=Math.max(-0.15,Math.min(0.10,(model.nameIdBaselines[candidate.id]-70)*0.003));
+            }
+            if(!primary&&gameData.candidateOpinion){var opinion=gameData.candidateOpinion,rec=opinion.recognition&&opinion.recognition[candidate.id]||{},effect=opinion.effects&&opinion.effects[candidate.id]||{},key=county.fips||county.id,st=county.s;
+                var reach=(rec.national||0)+(rec.states&&rec.states[st]||0)+(rec.counties&&rec.counties[key]||0);
+                var net=(effect.national||0)+(effect.states&&effect.states[st]||0)+(effect.counties&&effect.counties[key]||0);
+                result+=Math.max(-0.25,Math.min(0.25,reach*0.003+net*0.006));
+            }return result;});
         var turnoutDelta=0,attention=county.issueAttention||{},message=county.issueMessages||{};
         Object.keys(attention).forEach(function(issueId){
             var info=self.blendIssue(g.issues[issueId],overlay&&overlay.issues[issueId]);if(!info)return;var intensity=attention[issueId],salience=info.importance/100;
@@ -340,6 +351,21 @@ var Electorate = {
             else CandidateEraEffects.apply(logs,eraRates,model.candidates,group);
         }
         var maxlog=Math.max.apply(null,logs),preferences=this.normalize(logs.map(function(v){return Math.exp(v-maxlog);}));
+        var field = gameData.groundOps && gameData.groundOps.coverage && gameData.groundOps.coverage[county.fips];
+        var opponents = gameData.groundOps && gameData.groundOps.rivalCoverage;
+        var localFields = model.candidates.map(function(c) {
+            return c.id === (gameData.candidate && gameData.candidate.id) ? field : opponents && opponents[c.id] && opponents[c.id][county.fips];
+        });
+        if (localFields.some(Boolean)) preferences = this.normalize(preferences.map(function(share, i) {
+            var local = localFields[i];
+            if (!local) return share;
+            var priorities = model.candidates[i].priorities || [];
+            var fit = priorities.reduce(function(total, issue) {
+                var info = g.issues[issue];
+                return total + (info && info.align ? info.align[i] || 0 : 0);
+            }, 0) / Math.max(1, priorities.length);
+            return share + Math.min(2, local.persuasion) * (1 + self.clamp(fit, -0.5, 0.5)) * 0.003 * 4 * share * (1-share) * share;
+        }));
         var parent=this.rootGroup(group),baseline=BASE_TURNOUT_RATES[parent]||0.6,current=gameData.interestGroupTurnout[parent];
         var ratio=current===undefined?1:this.clamp(current/baseline,0,1.6);
         if(overlay)ratio=ratio*0.6+overlay.turnoutRatio*0.4;
@@ -354,18 +380,26 @@ var Electorate = {
             countyBaseline+=cell.weight*(BASE_TURNOUT_RATES[cellParent]||0.6);
         });
         var structuralRatio=countyBaseline>0?self.clamp(baseline/countyBaseline,0.55,1.45):1;
+        var bank = gameData.groundOps && gameData.groundOps.bankedTurnout || {};
+        var localTurnout = localFields.map(function(local, i) {
+            var playerField = gameData.candidate && model.candidates[i].id === gameData.candidate.id;
+            var lift = playerField ? bank[county.fips] || 0 : local ? local.reach * 0.04 : 0;
+            // Baseline turnout includes rejected ballots. Add the estimated ballots recovered by cure outreach.
+            var cured = local ? 0.003 * Math.min(1, local.cure || 0) : 0;
+            return lift * Math.min(1, (1-baseline)/0.4) + cured;
+        });
         if(primary){
             // Primaries change eligibility and the contest turnout baseline.
             // Policy, overlapping demographics, messages, salience and era
             // effects above are the same voter response used by the general.
-            var primaryRates=model.candidates.map(function(candidate,i){return self.clamp((rate*structuralRatio+self.clamp(turnoutDelta,-0.12,0.12)+(county.mobilization||0))*context.turnoutMultiplier(candidate,county,group,overlay)+eraRates[i],0,1);});
+            var primaryRates=model.candidates.map(function(candidate,i){return self.clamp((rate*structuralRatio+self.clamp(turnoutDelta,-0.12,0.12)+(county.mobilization||0))*context.turnoutMultiplier(candidate,county,group,overlay)+localTurnout[i]+eraRates[i],0,1);});
             return {preferences:preferences,rates:primaryRates};
         }
         var state=county.s;
         var fieldBonus=0;if(typeof GroundOps!=='undefined'){fieldBonus+=(GroundOps.getPassiveOfficeBonus(state)||0)+(GroundOps.getGOTVLift(state)||0);}
         rate=rate*structuralRatio*ratio+this.clamp(turnoutDelta,-0.12,0.12)+(county.mobilization||0);
         var multipliers=Counties.getPartyTurnoutMultipliers(county),baseMult={D:1,R:1,G:0.7,L:0.7,I:0.7,PSL:0.7};baseMult[gameData.selectedParty]=1;
-        var rates=preferences.map(function(v,i){var party=model.candidates[i].party;var mult=(multipliers[party]===undefined?baseMult[party]:multipliers[party])/baseMult[party];return self.clamp(rate*mult+(party===gameData.selectedParty?fieldBonus:0)+(county.partyMobilization&&county.partyMobilization[party]||0)+eraRates[i],0,1);});
+        var rates=preferences.map(function(v,i){var party=model.candidates[i].party;var mult=(multipliers[party]===undefined?baseMult[party]:multipliers[party])/baseMult[party];return self.clamp(rate*mult+localTurnout[i]+(party===gameData.selectedParty?fieldBonus:0)+(county.partyMobilization&&county.partyMobilization[party]||0)+eraRates[i],0,1);});
         return {preferences:preferences,rates:rates};
     },
     blendIssue:function(a,b){if(!a)return null;if(!b)return a;return {importance:a.importance*0.6+b.importance*0.4,align:a.align.map(function(v,i){return v*0.6+b.align[i]*0.4;})};},
@@ -432,22 +466,101 @@ var Electorate = {
         model.candidates.forEach(function(c,i){candidateIdToIndex[c.id]=i;});
         var nonRacialGroups=Object.keys(INTEREST_GROUPS).filter(function(id){return INTEREST_GROUPS[id].category!=='Racial/Ethnic';});
         Object.keys(INTEREST_GROUPS).forEach(function(id){totals[id]=model.candidates.map(function(){return 0;});denoms[id]=0;attentionTotals[id]={};undecidedTotals[id]=0;});
-        function metadata(id,c,weight){var undecided=typeof PrimaryNative!=='undefined'&&PrimaryNative.active()?PrimaryNative.undecided(c):self.clamp((c.undecided||0)/100,0,0.4);undecidedTotals[id]+=weight*undecided;Object.keys(c.issueAttention||{}).forEach(function(issue){attentionTotals[id][issue]=(attentionTotals[id][issue]||0)+weight*c.issueAttention[issue]*3;});}
-        Object.values(Counties.countyData).forEach(function(c){
+        var isPrimary = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
+
+        function metadata(id,c,weight){
+            var undecided=isPrimary?PrimaryNative.undecided(c):self.clamp((c.undecided||0)/100,0,0.4);
+            undecidedTotals[id]+=weight*undecided;
+            if(c.issueAttention){
+                Object.keys(c.issueAttention).forEach(function(issue){
+                    attentionTotals[id][issue]=(attentionTotals[id][issue]||0)+weight*c.issueAttention[issue]*3;
+                });
+            }
+        }
+
+        var countyList = Object.values(Counties.countyData);
+        var baseResponseCache = {};
+
+        countyList.forEach(function(c){
             var result=self.countyResult(c);
-            result.cells.forEach(function(cell){[cell.group].concat(INTEREST_GROUPS[cell.group].parentId?[INTEREST_GROUPS[cell.group].parentId]:[]).forEach(function(id){var counted=0;cell.votes.forEach(function(v,i){var index=cell.candidateIds?candidateIdToIndex[cell.candidateIds[i]]:i;if(index>=0&&index<totals[id].length){totals[id][index]+=v;counted+=v;}});denoms[id]+=counted;metadata(id,c,counted);});});
-            // Reporting estimates for overlapping groups do not create an
-            // additional electorate. Their marginal membership is modeled.
-            nonRacialGroups.forEach(function(id){var share=self.share(c,id);if(!share)return;
-                var base=self.normalize(model.candidates.map(function(cand){return Math.max(0.00001,(c.simulationBaseV[cand.party]||0)/100)*Math.pow(Math.max(0.01,((INTEREST_GROUPS[id].support||{})[cand.party]||1)/50),0.3);}));
-                var response=self.response(c,id,base),weight=result.total*share;
-                response.preferences.forEach(function(v,i){totals[id][i]+=weight*v;});denoms[id]+=weight;metadata(id,c,weight);
+            if (!result || !result.cells) return;
+            result.cells.forEach(function(cell){
+                var gIds = [cell.group];
+                if (INTEREST_GROUPS[cell.group] && INTEREST_GROUPS[cell.group].parentId) gIds.push(INTEREST_GROUPS[cell.group].parentId);
+                gIds.forEach(function(id){
+                    if (!totals[id]) return;
+                    var counted=0;
+                    cell.votes.forEach(function(v,i){
+                        var index=cell.candidateIds?candidateIdToIndex[cell.candidateIds[i]]:i;
+                        if(index>=0&&index<totals[id].length){totals[id][index]+=v;counted+=v;}
+                    });
+                    denoms[id]+=counted;
+                    metadata(id,c,counted);
+                });
+            });
+
+            if (!isPrimary) {
+                // Reporting estimates for overlapping groups do not create an
+                // additional electorate. Their marginal membership is modeled.
+                var hasCustomExposure = (c.issueAttention && Object.keys(c.issueAttention).length > 0) || (c.issueMessages && Object.keys(c.issueMessages).length > 0);
+                nonRacialGroups.forEach(function(id){
+                    var share=self.share(c,id);if(!share)return;
+                    var cacheKey = !hasCustomExposure ? id + '|' + (c.s || '') : null;
+                    var response = cacheKey && baseResponseCache[cacheKey];
+                    if (!response) {
+                        var base=self.normalize(model.candidates.map(function(cand){return Math.max(0.00001,(c.simulationBaseV[cand.party]||0)/100)*Math.pow(Math.max(0.01,((INTEREST_GROUPS[id].support||{})[cand.party]||1)/50),0.3);}));
+                        response=self.response(c,id,base);
+                        if (cacheKey) baseResponseCache[cacheKey] = response;
+                    }
+                    var weight=result.total*share;
+                    response.preferences.forEach(function(v,i){totals[id][i]+=weight*v;});
+                    denoms[id]+=weight;
+                    metadata(id,c,weight);
+                });
+            }
+        });
+
+        if (isPrimary) {
+            // In primary mode, calculate non-racial group support directly and efficiently
+            // avoiding 110,000 slow county response calls while realistically reflecting candidate group appeal
+            var activeParty = model.candidates[0] ? model.candidates[0].party : 'D';
+            var activeRoster = (typeof PrimaryCampaign !== 'undefined' && PrimaryCampaign.roster) ? PrimaryCampaign.roster(activeParty) : [];
+            nonRacialGroups.forEach(function(id) {
+                var g = model.groups[id];
+                var groupWeights = model.candidates.map(function(cand) {
+                    var a = activeRoster.find(function(act) { return act.id === cand.id; });
+                    var aff = g ? (g.scores[candidateIdToIndex[cand.id]] || 0.5) : 0.5;
+                    var aware = a ? (a.awareness || 0.5) : 0.5;
+                    var fav = a ? (a.favorability || 0.5) : 0.5;
+                    var cEff = (a && a.candidate && a.candidate.groupEffects && (a.candidate.groupEffects[id] || (INTEREST_GROUPS[id] && INTEREST_GROUPS[id].parentId && a.candidate.groupEffects[INTEREST_GROUPS[id].parentId])));
+                    var eff = cEff ? (cEff.support || 0) * 0.12 : 0;
+                    return Math.exp(aff * 1.8 + Math.log(0.2 + aware) * 0.7 + (fav - 0.5) * 1.0 + eff);
+                });
+                var sum = groupWeights.reduce(function(a, b) { return a + b; }, 0) || 1;
+                denoms[id] = 10000;
+                totals[id] = groupWeights.map(function(w) { return denoms[id] * (w / sum); });
+                undecidedTotals[id] = denoms[id] * 0.12;
+            });
+        }
+
+        gameData.interestGroupSupport={};gameData.interestGroupBaseSupport={};
+        Object.keys(totals).forEach(function(id){
+            gameData.interestGroupSupport[id]={};
+            model.candidates.forEach(function(c,i){
+                gameData.interestGroupSupport[id][c.id]=denoms[id]?100*totals[id][i]/denoms[id]:0;
+            });
+            gameData.interestGroupBaseSupport[id]=Object.assign({},gameData.interestGroupSupport[id]);
+        });
+        this.groupDenominators=denoms;
+        this.groupUndecided={};
+        gameData.groupAttention={};
+        Object.keys(denoms).forEach(function(id){
+            self.groupUndecided[id]=denoms[id]?undecidedTotals[id]/denoms[id]:0;
+            gameData.groupAttention[id]={};
+            Object.keys(attentionTotals[id]||{}).forEach(function(issue){
+                gameData.groupAttention[id][issue]=denoms[id]?attentionTotals[id][issue]/denoms[id]:0;
             });
         });
-        gameData.interestGroupSupport={};gameData.interestGroupBaseSupport={};
-        Object.keys(totals).forEach(function(id){gameData.interestGroupSupport[id]={};model.candidates.forEach(function(c,i){gameData.interestGroupSupport[id][c.id]=denoms[id]?100*totals[id][i]/denoms[id]:0;});gameData.interestGroupBaseSupport[id]=Object.assign({},gameData.interestGroupSupport[id]);});
-        this.groupDenominators=denoms;
-        this.groupUndecided={};gameData.groupAttention={};Object.keys(denoms).forEach(function(id){self.groupUndecided[id]=denoms[id]?undecidedTotals[id]/denoms[id]:0;gameData.groupAttention[id]={};Object.keys(attentionTotals[id]).forEach(function(issue){gameData.groupAttention[id][issue]=denoms[id]?attentionTotals[id][issue]/denoms[id]:0;});});
         this._dirty=false;
     },
     expose:function(config){

@@ -59,6 +59,12 @@ const CLINCH_DATES = {
 };
 
 async function processRefinedFactions() {
+  const inputDir = process.argv[2] || process.env.PRIMARY_RESULTS_DIR || 'C:/Users/quavo/openelections_parsed_output';
+  const inputFiles = ['Dem_2016', 'Dem_2020', 'Dem_2024', 'Rep_2016', 'Rep_2020', 'Rep_2024']
+    .map(name => path.join(inputDir, name + '_Presidential_Primary.csv'));
+  if (!fs.existsSync('counties/countypres_2000-2024.csv') || inputFiles.some(file => !fs.existsSync(file))) {
+    throw new Error('Missing county crosswalk or primary results. Supply the primary CSV directory as an argument or PRIMARY_RESULTS_DIR; no output was written.');
+  }
   const countyMap = new Map();
   const fipsToCounty = {};
 
@@ -122,6 +128,9 @@ async function processRefinedFactions() {
   // Parse Dem Files (2016, 2020, 2024)
   async function parseDemFile(filePath, yearKey) {
     if (!fs.existsSync(filePath)) return;
+    // An incumbent running effectively unopposed is not a useful measure of
+    // factional competition; do not infer a lack of progressives from it.
+    if (yearKey === 'dem_2024') return;
     const clinchDate = CLINCH_DATES[yearKey] || 99999999;
     const rl = readline.createInterface({ input: fs.createReadStream(filePath), crlfDelay: Infinity });
     let count = 0;
@@ -143,7 +152,7 @@ async function processRefinedFactions() {
 
       const c = initCounty(fips, state);
       const isCompetitive = (dateVal > 0 && dateVal <= clinchDate);
-      const contestWeight = isCompetitive ? 1.0 : 0.25;
+      const contestWeight = isCompetitive ? 1.0 : 0;
 
       c.demTotalTurnout += votes;
       if (isCompetitive) c.demCompetitiveTurnout += votes;
@@ -160,9 +169,9 @@ async function processRefinedFactions() {
 
       // Check Dropout Status
       if (candInfo.dropDate && dateVal > candInfo.dropDate) {
-        // Candidate had suspended before this primary: residual vote only
-        // Re-inflate to estimate full latent faction strength in competitive conditions
-        voteWeight *= 1.35;
+        // Residual votes after suspension do not identify the candidate's
+        // hypothetical active-campaign support.
+        voteWeight = 0;
       }
 
       if (candInfo.faction === 'progressive') {
@@ -176,6 +185,7 @@ async function processRefinedFactions() {
   // Parse Rep Files (2016, 2020, 2024)
   async function parseRepFile(filePath, yearKey) {
     if (!fs.existsSync(filePath)) return;
+    if (yearKey === 'rep_2020') return;
     const clinchDate = CLINCH_DATES[yearKey] || 99999999;
     const rl = readline.createInterface({ input: fs.createReadStream(filePath), crlfDelay: Infinity });
     let count = 0;
@@ -197,7 +207,7 @@ async function processRefinedFactions() {
 
       const c = initCounty(fips, state);
       const isCompetitive = (dateVal > 0 && dateVal <= clinchDate);
-      const contestWeight = isCompetitive ? 1.0 : 0.25;
+      const contestWeight = isCompetitive ? 1.0 : 0;
 
       c.repTotalTurnout += votes;
       if (isCompetitive) c.repCompetitiveTurnout += votes;
@@ -212,8 +222,8 @@ async function processRefinedFactions() {
       }
 
       if (candInfo.dropDate && dateVal > candInfo.dropDate) {
-        // Dropped-out candidate on ballot
-        voteWeight *= 1.40;
+        // Ballot votes after suspension cannot recover counterfactual support.
+        voteWeight = 0;
       }
 
       if (candInfo.faction === 'maga') {
@@ -227,14 +237,14 @@ async function processRefinedFactions() {
   }
 
   console.log('Parsing Dem files...');
-  await parseDemFile('C:/Users/quavo/openelections_parsed_output/Dem_2016_Presidential_Primary.csv', 'dem_2016');
-  await parseDemFile('C:/Users/quavo/openelections_parsed_output/Dem_2020_Presidential_Primary.csv', 'dem_2020');
-  await parseDemFile('C:/Users/quavo/openelections_parsed_output/Dem_2024_Presidential_Primary.csv', 'dem_2024');
+  await parseDemFile(inputFiles[0], 'dem_2016');
+  await parseDemFile(inputFiles[1], 'dem_2020');
+  await parseDemFile(inputFiles[2], 'dem_2024');
 
   console.log('Parsing Rep files...');
-  await parseRepFile('C:/Users/quavo/openelections_parsed_output/Rep_2016_Presidential_Primary.csv', 'rep_2016');
-  await parseRepFile('C:/Users/quavo/openelections_parsed_output/Rep_2020_Presidential_Primary.csv', 'rep_2020');
-  await parseRepFile('C:/Users/quavo/openelections_parsed_output/Rep_2024_Presidential_Primary.csv', 'rep_2024');
+  await parseRepFile(inputFiles[3], 'rep_2016');
+  await parseRepFile(inputFiles[4], 'rep_2020');
+  await parseRepFile(inputFiles[5], 'rep_2024');
 
   console.log(`Matched faction data for ${Object.keys(countyFactions).length} counties.`);
 

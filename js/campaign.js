@@ -22,7 +22,6 @@ var Campaign = {
     getStateActionGridHTML: function() {
         return '' +
             '<button class="act-btn" onclick="app.handleAction(\'fundraise\')"><span><i class="fa-solid fa-sack-dollar"></i></span><span>FUNDRAISE</span></button>' +
-            '<button class="act-btn" onclick="app.handleAction(\'field\')"><span><i class="fa-solid fa-people-group"></i></span><span>FIELD OPS</span></button>' +
             '<button class="act-btn" onclick="app.handleAction(\'digital\')"><span><i class="fa-solid fa-laptop"></i></span><span>DIGITAL</span></button>' +
             '<button class="act-btn" onclick="app.openStateBio()"><span><i class="fa-solid fa-book-open"></i></span><span>INTEL</span></button>' +
             '<button class="act-btn" onclick="app.openCountyView()"><span><i class="fa-solid fa-map"></i></span><span>BREAKDOWN</span></button>' +
@@ -152,7 +151,7 @@ var Campaign = {
             var displayParty = frozenEntry && frozenEntry.marginParty
                 ? frozenEntry.marginParty : (state.marginParty || (displayMarginVal >= 0 ? 'D' : 'R'));
             var marginText = Math.abs(displayMarginVal).toFixed(1);
-            var leaning = (displayParty === 'D' ? 'D+' : (displayParty === 'R' ? 'R+' : displayParty + '+')) + marginText;
+            var leaning = Math.abs(displayMarginVal) < 0.05 ? 'Tied' : ((typeof Utils !== 'undefined' && Utils.getCandidateLastName ? Utils.getCandidateLastName(displayParty) : displayParty) + ' +' + marginText);
             var partyColor = displayParty === 'D' ? '#00AEF3' : (displayParty === 'R' ? '#E81B23' : '#888');
             detailLine = '<span class="tooltip-leader" style="color: ' + partyColor + '">' + leaning + '</span>';
             subLine = '<span class="tooltip-stats">' + state.ev + ' Electoral Votes</span>';
@@ -256,6 +255,8 @@ var Campaign = {
     clickNational: function() {
         gameData.selectedState = null;
         gameData.selectedDistrict = null;
+        var earlyVote = document.getElementById('primary-early-vote');
+        if (earlyVote) earlyVote.hidden = true;
         var paths = document.querySelectorAll('#us-map-svg path');
         for (var i = 0; i < paths.length; i++) {
             paths[i].classList.remove('selected');
@@ -284,12 +285,15 @@ var Campaign = {
         
         var issuesList = document.getElementById('sp-issues-list');
         issuesList.innerHTML = '';
-        
+        var fieldPanel = document.getElementById('ground-ops-panel');
+        if (fieldPanel) fieldPanel.hidden = true;
     },
 
     clickState: function(code) {
         gameData.selectedState = code;
         gameData.selectedDistrict = null;
+        var earlyVote = document.getElementById('primary-early-vote');
+        if (earlyVote) earlyVote.hidden = true;
         var paths = document.querySelectorAll('#us-map-svg path');
         for (var i = 0; i < paths.length; i++) {
             paths[i].classList.remove('selected');
@@ -366,14 +370,19 @@ var Campaign = {
         else if (totalBoost > 0.03) turnoutText = 'Moderate';
         
         var issuesList = document.getElementById('sp-issues-list');
-        issuesList.innerHTML = '';
-        issuesList.innerHTML += '<div style="background: rgba(0,0,0,0.2); padding: 8px; margin-bottom: 10px; border-radius: 4px;"><strong>Turnout:</strong> <span style="color: ' + (totalBoost > 0.1 ? '#198754' : '#ccc') + '">' + turnoutText + '</span></div>';
-        
-        // Use CORE_ISSUES if available, otherwise fallback to old ISSUES
-        var issueSource = (typeof CORE_ISSUES !== 'undefined') ? CORE_ISSUES : ISSUES;
-        var shuffled = Utils.shuffleArray(issueSource).slice(0, 3);
-        for (var j = 0; j < shuffled.length; j++) {
-            issuesList.innerHTML += '<span class="issue-tag">' + shuffled[j].name + '</span>';
+        if (issuesList) {
+            var stateHtml = '<button id="ov-state-profile-button" class="ov-button ov-county-profile-button" type="button" data-ov-action="state-profile">Read State Profile</button>' +
+                '<div class="sidebar-stat"><strong>Turnout Propensity</strong><span>' + turnoutText + '</span></div>';
+            if (typeof MichiganModel !== 'undefined' && typeof MichiganModel.getStatePartisanship === 'function' &&
+                typeof Counties !== 'undefined' && typeof Counties.buildPartisanshipCardHTML === 'function') {
+                var statePart = MichiganModel.getStatePartisanship(code);
+                var stateGr = (typeof MichiganModel.getStateGrassrootsTotal === 'function')
+                    ? MichiganModel.getStateGrassrootsTotal(code, 'player')
+                    : 0;
+                stateHtml += Counties.buildPartisanshipCardHTML(statePart, stateGr);
+            }
+
+            issuesList.innerHTML = stateHtml;
         }
         
         // Initialize ad issue dropdown
@@ -390,6 +399,35 @@ var Campaign = {
         if (typeof app !== 'undefined' && app.updateGroundOpsPanel) {
             app.updateGroundOpsPanel();
         }
+    },
+
+    getTopIssuesForState: function(code, party) {
+        var issues = (typeof CORE_ISSUES !== 'undefined') ? CORE_ISSUES : (typeof ISSUES !== 'undefined' ? ISSUES : []);
+        if (!issues || !issues.length) return [];
+        var isPrimary = (typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active());
+        var activeParty = party || (isPrimary ? (typeof PrimaryNative.getFocusedParty === 'function' ? PrimaryNative.getFocusedParty() : 'D') : (typeof gameData !== 'undefined' && gameData.selectedParty ? gameData.selectedParty : 'D'));
+        
+        var stateSalience = (gameData.issueSalience && gameData.issueSalience[code]) || (typeof ISSUE_SALIENCE !== 'undefined' && (ISSUE_SALIENCE[code] || ISSUE_SALIENCE['default'])) || {};
+
+        var partyMultipliers = {
+            'D': { healthcare: 1.45, climate: 1.40, abortion: 1.35, labor: 1.30, economy: 1.25, housing: 1.20, criminal: 1.15, education: 1.15 },
+            'R': { immigration: 1.55, economy: 1.40, govspend: 1.40, guns: 1.30, energy: 1.25, taxation: 1.25, national_security: 1.20 },
+            'G': { climate: 1.70, labor: 1.45, healthcare: 1.40, peace: 1.35 },
+            'L': { govspend: 1.65, taxation: 1.55, guns: 1.40, regulation: 1.35 }
+        };
+        var pm = partyMultipliers[activeParty] || partyMultipliers['D'];
+
+        var scored = issues.map(function(iss) {
+            var baseSal = (stateSalience[iss.id] !== undefined) ? Number(stateSalience[iss.id]) : 5.0;
+            var pMult = (pm && pm[iss.id]) ? pm[iss.id] : 1.0;
+            return { issue: iss, score: baseSal * pMult };
+        });
+
+        scored.sort(function(a, b) {
+            return b.score - a.score || a.issue.name.localeCompare(b.issue.name);
+        });
+
+        return scored.slice(0, 3).map(function(s) { return s.issue; });
     },
 
     clickDistrict: function(stateCode, districtId) {
@@ -412,14 +450,6 @@ var Campaign = {
         // Select new district
         gameData.selectedDistrict = districtId;
 
-        var distFullName = districtId;
-        if (districtId.startsWith('NE-')) {
-            distFullName = 'Nebraska - ' + districtId.replace('NE-', '') + (districtId === 'NE-1' ? 'st' : (districtId === 'NE-2' ? 'nd' : 'rd')) + ' District';
-        } else if (districtId.startsWith('ME-')) {
-            distFullName = 'Maine - ' + districtId.replace('ME-', '') + (districtId === 'ME-1' ? 'st' : 'nd') + ' District';
-        }
-
-        document.getElementById('sp-name').innerText = distFullName;
         document.getElementById('sp-ev').innerText = '1 EV';
         
         var boxes = document.querySelectorAll('.district-box');
@@ -492,10 +522,11 @@ var Campaign = {
             select.value = this.mapMode;
         }
 
-        var isPrimary = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
+        var isPrimary = (typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active()) ||
+                        (typeof PrimaryCampaign !== 'undefined' && PrimaryCampaign.state && PrimaryCampaign.state() && PrimaryCampaign.state().phase === 'primary');
         var primaryPartyToggle = document.getElementById('primary-party-toggle');
         if (primaryPartyToggle) {
-            if (isPrimary && this.mapMode === 'margin') {
+            if (isPrimary && (this.mapMode === 'margin' || this.mapMode === 'ev')) {
                 primaryPartyToggle.classList.remove('hidden');
                 var pSelect = document.getElementById('primary-party-select');
                 if (pSelect && typeof PrimaryCampaign !== 'undefined' && PrimaryCampaign.state && PrimaryCampaign.state()) {
@@ -702,6 +733,7 @@ var Campaign = {
             var candName = this.getCandidateName(candId);
             html += '<div class="tooltip-detail"><strong>' + candName + ' Net:</strong> ' + (opinion.net >= 0 ? '+' : '') + opinion.net.toFixed(1) + ' pts</div>';
             html += '<div class="tooltip-detail">Favorable ' + opinion.favorable.toFixed(1) + '% · Unfavorable ' + opinion.unfavorable.toFixed(1) + '% · No opinion ' + opinion.noOpinion.toFixed(1) + '%</div>';
+            html += '<div class="tooltip-detail">Name recognition ' + opinion.recognition.toFixed(1) + '% · Neutral ' + opinion.neutral.toFixed(1) + '% · Unfamiliar ' + opinion.unrecognized.toFixed(1) + '%</div>';
             tooltip.innerHTML = html;
             tooltip.style.display = 'block';
             tooltip.style.left = (e.pageX + 15) + 'px';
@@ -1075,23 +1107,25 @@ var Campaign = {
             this.colorMap();
         }
 
-        var hudImg = document.getElementById('hud-img');
-        if (hudImg) hudImg.src = gameData.candidate.img;
-        var hudCandName = document.getElementById('hud-cand-name');
-        if (hudCandName) hudCandName.innerText = gameData.candidate.name;
+        if (gameData.candidate) {
+            var hudImg = document.getElementById('hud-img');
+            if (hudImg) hudImg.src = gameData.candidate.img;
+            var hudCandName = document.getElementById('hud-cand-name');
+            if (hudCandName) hudCandName.innerText = gameData.candidate.name;
+        }
         var hudPartyName = document.getElementById('hud-party-name');
-        if (hudPartyName) hudPartyName.innerText = PARTIES[gameData.selectedParty].name.toUpperCase();
-        document.getElementById('hud-funds').innerText = '$' + gameData.funds.toFixed(1) + 'M';
-        document.getElementById('hud-date').innerText = Utils.formatDate(gameData.currentDate);
+        if (hudPartyName && gameData.selectedParty && PARTIES[gameData.selectedParty]) hudPartyName.innerText = PARTIES[gameData.selectedParty].name.toUpperCase();
+        if (gameData.funds !== undefined) document.getElementById('hud-funds').innerText = '$' + gameData.funds.toFixed(1) + 'M';
+        if (gameData.currentDate) document.getElementById('hud-date').innerText = Utils.formatDate(gameData.currentDate);
         var fav = document.getElementById('hud-favorability') || document.getElementById('hud-credibility');
-        if (fav) {
+        if (fav && gameData.candidate) {
             var opinion = Favorability.area(gameData.candidate.id);
             fav.innerText = (opinion.net >= 0 ? '+' : '') + opinion.net.toFixed(1);
             fav.classList.toggle('net-positive', opinion.net > 0.1);
             fav.classList.toggle('net-negative', opinion.net < -0.1);
             fav.style.textShadow = Math.abs(opinion.net)>0.1 ? '0 0 '+(5+Math.min(30,Math.abs(opinion.net))*0.5).toFixed(1)+'px '+(opinion.net>0?'#26d85c':'#ff3b4b') : '';
             var lastFavorability = gameData.lastFavorabilityChange;
-            fav.title = 'National opinion: ' + opinion.favorable.toFixed(1) + '% favorable, ' + opinion.unfavorable.toFixed(1) + '% unfavorable, ' + opinion.noOpinion.toFixed(1) + '% no opinion.' + (lastFavorability ? ' Last change: ' + lastFavorability.reason : '');
+            fav.title = 'National opinion: ' + opinion.favorable.toFixed(1) + '% favorable, ' + opinion.unfavorable.toFixed(1) + '% unfavorable, ' + opinion.noOpinion.toFixed(1) + '% no opinion. Name recognition: ' + opinion.recognition.toFixed(1) + '%; neutral: ' + opinion.neutral.toFixed(1) + '%; unfamiliar: ' + opinion.unrecognized.toFixed(1) + '%.' + (lastFavorability ? ' Last change: ' + lastFavorability.reason : '');
         }
 
         // Update Democratic & Republican ticket images/names on the EV bar
@@ -1284,24 +1318,7 @@ var Campaign = {
                 this.clickState(gameData.selectedState);
             }
         } else if (action === 'debate_prep') {
-            // v2: Debate prep — global action, not state-specific
-            if (gameData.energy < 2) {
-                return Utils.showToast("Need 2 energy for debate prep!");
-            }
-            if (gameData.debatePrepBuff) {
-                return Utils.showToast("Already prepared for debate!");
-            }
-
-            var debatePrepAction = {
-                type: 'DEBATE_PREP',
-                state: gameData.selectedState,
-                cost: { funds: 0, energy: 2 }
-            };
-
-            if (typeof Persuasion !== 'undefined' && Persuasion.queueAction(debatePrepAction)) {
-                Utils.showToast("Debate prep queued");
-                this.updateHUD();
-            }
+            if (typeof Debates !== 'undefined') Debates.openPrep();
         } else if (action === 'oppo_research') {
             if (typeof app !== 'undefined' && app.openOppoResearchModal) {
                 app.openOppoResearchModal();
@@ -1481,6 +1498,42 @@ var Campaign = {
         }
     },
 
+    capturePreviousPolling: function() {
+        // Take a fresh copy of the values displayed during this turn before any
+        // actions or weekly polling updates. Include counties that are not open.
+        if (typeof Utils !== 'undefined' && Utils.getStatePollingByParty) {
+            var oldCache = { county: {} };
+            // Primary polls are keyed by both geography and party. Preserve each
+            // race so switching the viewed party still compares the right week.
+            if (typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active() && typeof PrimaryCampaign !== 'undefined') {
+                var primaryState = PrimaryCampaign.state();
+                oldCache.primary = {};
+                if (primaryState && primaryState.nativePolls) Object.keys(primaryState.parties || {}).forEach(function(party) {
+                    var byLocation = oldCache.primary[party] = {};
+                    ['USA'].concat(Object.keys(gameData.states)).forEach(function(code) {
+                        var value = primaryState.nativePolls[code + '|' + party];
+                        if (value) byLocation[code] = Object.assign({}, value);
+                    });
+                });
+            }
+            var frozen = gameData.frozenPollSnapshot || {};
+            var nat = frozen.USA || Utils.getNationalPollingByParty();
+            if (nat) oldCache.USA = Object.assign({}, nat);
+            for (var cacheCode in gameData.states) {
+                var sp = frozen[cacheCode] || Utils.getStatePollingByParty(cacheCode);
+                if (sp) oldCache[cacheCode] = Object.assign({}, sp);
+            }
+            if (typeof Counties !== 'undefined' && Counties.countyData) {
+                for (var cfips in Counties.countyData) {
+                    var cp = Utils.getCountyPollingByParty(Counties.countyData[cfips]);
+                    if (cp) oldCache.county[cfips] = Object.assign({}, cp);
+                }
+            }
+            gameData.pollCache = oldCache;
+        }
+
+    },
+
     nextWeek: function() {
         if (!(gameData.currentDate instanceof Date)) gameData.currentDate = new Date(gameData.currentDate);
         if (!isFinite(gameData.currentDate.getTime())) {
@@ -1498,31 +1551,6 @@ var Campaign = {
 
         this.saveState();
         
-        // Save current poll values so next-turn delta can be shown
-        if (typeof Utils !== 'undefined' && Utils.getStatePollingByParty) {
-            if (!gameData.pollCache) gameData.pollCache = {};
-            if (!gameData.pollCache.county) gameData.pollCache.county = {};
-            for (var cacheCode in gameData.states) {
-                var sp = Utils.getStatePollingByParty(cacheCode);
-                if (sp) gameData.pollCache[cacheCode] = sp;
-            }
-            // Cache county-level polls for active county view or selected county (optimized to prevent turn advance freeze)
-            if (typeof Counties !== 'undefined' && Counties.countyData) {
-                var selectedFips = gameData.selectedCounty ? Counties.normalizeFips(gameData.selectedCounty) : null;
-                if (selectedFips && Counties.countyData[selectedFips]) {
-                    var cp = Utils.getCountyPollingByParty(Counties.countyData[selectedFips]);
-                    if (cp) gameData.pollCache.county[selectedFips] = cp;
-                } else if (Counties.currentState) {
-                    for (var cfips in Counties.countyData) {
-                        if (Counties.countyData[cfips].s === Counties.currentState) {
-                            var cp = Utils.getCountyPollingByParty(Counties.countyData[cfips]);
-                            if (cp) gameData.pollCache.county[cfips] = cp;
-                        }
-                    }
-                }
-            }
-        }
-
         // Apply all queued campaign actions BEFORE advancing the turn
         if (typeof Persuasion !== 'undefined') {
             Persuasion.applyQueuedActions();
@@ -1574,6 +1602,7 @@ var Campaign = {
             }
         }
 
+        
         // --- V2 ISSUE UPGRADES + Ticket 11: Dynamic Agenda-Setting Salience Decay ---
         if (gameData.issueSalience && typeof ISSUE_SALIENCE !== 'undefined') {
             for (var stateKey in gameData.issueSalience) {
@@ -1635,6 +1664,7 @@ var Campaign = {
             News.processWeeklyEvent();
         }
 
+        
         // v2: Check for scheduled debates
         if (typeof Debates !== 'undefined' && Debates.checkDebateWeek) {
             Debates.checkDebateWeek();
@@ -1672,26 +1702,29 @@ var Campaign = {
             Utils.addLog('🌤️ Election Day weather forecast: ' + weatherDesc);
         }
         
-        this.opponentTurn();
+        var isPrimary = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
 
-        Electorate.invalidate();
-        Electorate.recompute();
-        Object.keys(gameData.states).forEach(function(s) { Counties.updateStateFromCounties(s); });
-        if (typeof Polling !== 'undefined') Polling.generateWeeklyPolls();
-        GroupPolling.publish(gameData.currentWeek);
-        if (typeof OverhaulUI !== 'undefined') OverhaulUI.refresh();
+        if (!isPrimary) {
+            this.opponentTurn();
+            Electorate.invalidate();
+            Electorate.recompute();
+            Object.keys(gameData.states).forEach(function(s) { Counties.updateStateFromCounties(s); });
+            if (typeof Polling !== 'undefined') Polling.generateWeeklyPolls();
+            GroupPolling.publish(gameData.currentWeek);
+            if (typeof OverhaulUI !== 'undefined') OverhaulUI.refresh();
+        }
 
         if (gameData.playerPressure) {
             gameData.playerPressure = {};
         }
         
+        
         // Refresh the frozen weekly snapshot before checking for Election Day.
         // This guarantees the final campaign week is represented in the HUD,
         // EV counter, sidebar, and open polling modal.
-        this.captureFrozenSnapshot();
-        this.updateHUD();
+        if (!isPrimary) { this.captureFrozenSnapshot(); this.updateHUD(); }
         var pollsModal = document.getElementById('polls-history-modal');
-        if (pollsModal && !pollsModal.classList.contains('hidden') && typeof Polling !== 'undefined') {
+        if (!isPrimary && pollsModal && !pollsModal.classList.contains('hidden') && typeof Polling !== 'undefined') {
             Polling.openPollsModal(gameData.selectedState || 'USA');
         }
 
@@ -1710,6 +1743,7 @@ var Campaign = {
             app.updateQueuedAdsDisplay();
         }
         
+        if (!isPrimary) {
         // REFRESH MAPS AND VIEWS
         this.colorMap();
         if (gameData.selectedState) {
@@ -1728,13 +1762,16 @@ var Campaign = {
             this.clickNational();
         }
         
+        }
+
         Utils.addLog("Week advanced - " + gameData.currentDate.toLocaleDateString());
         Utils.showToast("Week advanced!");
         
-        if (typeof Newspaper !== 'undefined') {
+        if (!isPrimary && typeof Newspaper !== 'undefined') {
             Newspaper.show('general');
+            gameData.weeklyNewsEvents=[];
         }
-        if (typeof OpponentAI !== 'undefined' && OpponentAI.prepareBackgroundTurn) {
+        if (!isPrimary && typeof OpponentAI !== 'undefined' && OpponentAI.prepareBackgroundTurn) {
             OpponentAI.prepareBackgroundTurn();
         }
     },
@@ -1764,13 +1801,15 @@ var Campaign = {
         for (var fips in Counties.countyData) {
             var county = Counties.countyData[fips];
             
-            // Extract state code
-            var stateFips = fips.padStart(5, '0').substring(0, 2);
-            var stateCode = null;
-            for (var code in STATES) {
-                if (STATES[code].fips === stateFips) {
-                    stateCode = code;
-                    break;
+            // Extract state code directly without linear search
+            var stateCode = county.s || county.stateCode;
+            if (!stateCode) {
+                var stateFips = fips.padStart(5, '0').substring(0, 2);
+                for (var code in STATES) {
+                    if (STATES[code].fips === stateFips) {
+                        stateCode = code;
+                        break;
+                    }
                 }
             }
             

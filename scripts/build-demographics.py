@@ -8,11 +8,11 @@ import argparse
 import copy
 import csv
 import hashlib
-import gzip
 import json
 import math
 import pathlib
 import re
+import subprocess
 import openpyxl
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -256,11 +256,11 @@ def build(supplied):
     }
     encoded=json.dumps(payload,separators=(',',':'),ensure_ascii=False).encode('utf-8')
     (OUT/'demographics.v2.json').write_bytes(encoded)
-    (OUT/'demographics.v2.json.gz').write_bytes(gzip.compress(encoded,mtime=0))
+    subprocess.run(['node', str(ROOT/'scripts/calibrate-ideology.mjs')], check=True)
     report={'counties':len(data),'subgroups':len(groups),'suppliedRowsVerified':verified,'suppliedValuesVerified':verified_values,'suppliedSHA256':hashlib.sha256(pathlib.Path(supplied).read_bytes()).hexdigest(),
             'connecticutCounties':len([k for k in data if k.startswith('09')]),'connecticutPopulation':sum(c['p'] for k,c in data.items() if k.startswith('09')),
             'totalPopulation':sum(c['p'] for c in data.values()),'missing':missing,
-            'limits':['ACS estimates are 2019–2023, not a 2028 population forecast.','Detailed-origin CVAP, registration and issue opinions are modeled, not observed.','Legacy religion and faction-alignment values have unverified provenance; union is a resident-population scenario share rather than a worker-membership rate.','Connecticut medians omitted; count MOEs use square-sum approximation.','Alaska borough electoral priors use the historical workbook where available; district-coded 2024 rows are not borough results.']}
+            'limits':['ACS estimates are 2019-2023, not a 2028 population forecast.','Detailed-origin CVAP, registration and issue opinions are modeled, not observed.','Faction shares are calibrated scenario estimates and legacy religion inputs have unverified provenance; union is a resident-population scenario share rather than a worker-membership rate.','Connecticut medians omitted; count MOEs use square-sum approximation.','Alaska borough electoral priors use the historical workbook where available; district-coded 2024 rows are not borough results.']}
     (ROOT/'data/census/import-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     print(json.dumps(report,indent=2))
 

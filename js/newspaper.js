@@ -182,348 +182,41 @@ var Newspaper = {
     ],
 
     generateContent: function() {
-        var isPrimary = typeof PrimaryNative !== 'undefined' && PrimaryNative.active();
-        var cand = gameData.candidate;
-        var candName = cand ? cand.name : 'Candidate';
-        var candParty = gameData.selectedParty || 'D';
-        var week = gameData.currentWeek || 0;
-        var dateStr = gameData.currentDate ? gameData.currentDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Election Season 2028';
-
-        var articles = [];
-        var leadArticle = null;
-
-        // -------------------------------------------------------------
-        // 1. LEAD STORY (Primary Contest Result or General Polling Tracker)
-        // -------------------------------------------------------------
-        if (isPrimary && typeof PrimaryCampaign !== 'undefined') {
-            var pState = PrimaryCampaign.state();
-            var recentContests = (pState ? pState.contests : []).filter(function(c) {
-                return c.status === 'complete' && c.result;
-            });
-            var lastContest = recentContests.length ? recentContests[recentContests.length - 1] : null;
-
-            if (lastContest && lastContest.result) {
-                var rank = Object.keys(lastContest.result.votes).sort(function(a, b) {
-                    return lastContest.result.votes[b] - lastContest.result.votes[a];
-                });
-                var winnerActor = PrimaryCampaign.actor(rank[0]);
-                var winnerName = winnerActor ? winnerActor.candidate.name : 'Frontrunner';
-                var margin = ((lastContest.result.shares[rank[0]] || 0) - (lastContest.result.shares[rank[1]] || 0)).toFixed(1);
-                var delWon = lastContest.result.delegates[rank[0]] || 0;
-
-                leadArticle = {
-                    id: 'lead-1',
-                    category: 'lead',
-                    tag: 'PRIMARY SHOWDOWN',
-                    outlet: this.getOutlet('associated_press'),
-                    reporter: 'Marcus Brody · Chief Political Analyst',
-                    time: 'This Week',
-                    headline: winnerName.toUpperCase() + ' CAPTURES ' + lastContest.name.toUpperCase() + ' IN DECISIVE CONTEST',
-                    blurb: winnerName + ' claimed victory in the ' + lastContest.name + ' primary, earning ' + (lastContest.result.shares[rank[0]] || 0).toFixed(1) + '% of the popular vote and securing ' + delWon + ' pledged delegates. The +' + margin + '% victory margin reverberated through opposing campaign headquarters as the primary calendar rapidly advances toward upcoming delegations.'
-                };
-            }
-        }
-
-        if (!leadArticle) {
-            var poll = (typeof Utils !== 'undefined' && Utils.getNationalPollingByParty) ? Utils.getNationalPollingByParty() : null;
-            if (!poll) poll = { D: 48.2, R: 47.9 };
-            var dPct = (poll.D !== undefined ? poll.D : 48.2).toFixed(1);
-            var rPct = (poll.R !== undefined ? poll.R : 47.9).toFixed(1);
-
-            leadArticle = {
-                id: 'lead-1',
-                category: 'lead',
-                tag: 'BATTLEGROUND TRACKER',
-                outlet: this.getOutlet('associated_press'),
-                reporter: 'Arthur Vance · National Wire Desk',
-                time: 'Weekly Report',
-                headline: 'TIGHT DEADLOCK: TRACKING SURVEYS SHOW RAZOR-THIN BATTLEGROUND MARGINS',
-                blurb: 'National and state battleground tracking averages indicate an ultra-competitive electoral map with ' + dPct + '% Dem vs ' + rPct + '% Rep. Campaign pollsters report suburban corridors and industrial working-class counties remain volatile, prompting unprecedented advertising investments across key media markets.'
-            };
-        }
-        articles.push(leadArticle);
-
-        // -------------------------------------------------------------
-        // 2. OPPONENT CANDIDATE REPORTS ("What all the other candidates are doing")
-        // -------------------------------------------------------------
-        if (isPrimary && typeof PrimaryCampaign !== 'undefined') {
-            var pState = PrimaryCampaign.state();
-            var playerId = pState ? pState.playerId : null;
-            var actors = pState ? Object.values(pState.actors) : [];
-            var activeRivals = actors.filter(function(a) {
-                return a.id !== playerId && a.status === 'active' && a.party === candParty;
-            });
-
-            // If none in same party, include opponents across the aisle
-            if (!activeRivals.length) {
-                activeRivals = actors.filter(function(a) {
-                    return a.id !== playerId && a.status === 'active';
-                });
-            }
-
-            // Shuffle or prioritize active rivals
-            var chosenRivals = activeRivals.slice(0, 3);
-            for (var r = 0; r < chosenRivals.length; r++) {
-                var riv = chosenRivals[r];
-                var rivName = riv.candidate.name;
-                var rivFaction = riv.candidate.factionId || riv.candidate.faction || 'moderate';
-                var rivHome = riv.candidate.homeState || 'US';
-                var rivFunds = (riv.funds || 0).toFixed(1);
-                var rivRaised = (riv.raised || 0).toFixed(1);
-
-                // Check upcoming contests to name where they campaign
-                var upContests = PrimaryCampaign.upcoming(riv.party, 4);
-                var targetStateName = upContests.length ? upContests[r % upContests.length].name : (STATES[rivHome] ? STATES[rivHome].name : 'Iowa');
-
-                // Determine biased story angle
-                if (riv.scandals && riv.scandals.length > 0) {
-                    articles.push({
-                        id: 'opp-' + riv.id,
-                        category: 'opponents',
-                        tag: 'OPPONENT SCANDAL',
-                        outlet: this.getOutlet('insider'),
-                        reporter: 'Chloe Davenport · Beltway Insider',
-                        time: 'Yesterday',
-                        headline: 'PRESSURE MOUNTS ON ' + rivName.toUpperCase() + ' OVER EMBARRASSING HEADQUARTERS CONTROVERSY',
-                        blurb: 'Rival aides report intense closed-door tension inside ' + rivName + '’s headquarters following disclosures of internal mismanagement. Opponents are sharpening debate attack lines while donors press for immediate damage control.'
-                    });
-                } else if (riv.funds < 2.5) {
-                    articles.push({
-                        id: 'opp-' + riv.id,
-                        category: 'opponents',
-                        tag: 'WAR CHEST CRUNCH',
-                        outlet: this.getOutlet('financial'),
-                        reporter: 'Julian Sterling · Senior Economics Editor',
-                        time: '2 days ago',
-                        headline: rivName.toUpperCase() + ' RUNNING ON LOW FUMES AS CASH RESERVES DROP TO $' + rivFunds + 'M',
-                        blurb: 'Federal election filings indicate ' + rivName + ' faces mounting burn rates after costly media reservations in early states. Staffers are reportedly scaling back regional field travel to conserve resources for critical primary ballots.'
-                    });
-                } else if (rivFaction.includes('prog') || rivFaction.includes('left')) {
-                    // Progressive candidate report
-                    var pOutlet = (r % 2 === 0) ? this.getOutlet('dispatch') : this.getOutlet('sentinel');
-                    if (pOutlet.bias === 'progressive') {
-                        articles.push({
-                            id: 'opp-' + riv.id,
-                            category: 'opponents',
-                            tag: 'OPPONENT TRAIL',
-                            outlet: pOutlet,
-                            reporter: 'Maya Lin-Chen · Labor Beat',
-                            time: 'This Week',
-                            headline: rivName.toUpperCase() + ' MOBILIZES MASSIVE RALLY IN ' + targetStateName.toUpperCase() + ' ON WORKER RIGHTS',
-                            blurb: rivName + ' drew thousands of spirited supporters in ' + targetStateName + ', unveiling a robust agenda prioritizing union protections and clean energy investments. Grassroots organizers voiced optimism about climbing poll momentum.'
-                        });
-                    } else {
-                        articles.push({
-                            id: 'opp-' + riv.id,
-                            category: 'opponents',
-                            tag: 'OPPONENT WATCH',
-                            outlet: pOutlet,
-                            reporter: 'Hunter Vance · National Affairs',
-                            time: '3 days ago',
-                            headline: rivName.toUpperCase() + ' DOUBLES DOWN ON COSTLY PROGRESSIVE SPENDING IN ' + targetStateName.toUpperCase(),
-                            blurb: 'Conservative analysts voiced sharp skepticism as ' + rivName + ' promoted multi-trillion dollar social programs during a tour of ' + targetStateName + '. Critics warned the platform risks alienating pragmatic swing voters.'
-                        });
-                    }
-                } else if (rivFaction.includes('maga') || rivFaction.includes('pop') || rivFaction.includes('rel')) {
-                    // Conservative candidate report
-                    var cOutlet = (r % 2 === 0) ? this.getOutlet('sentinel') : this.getOutlet('dispatch');
-                    if (cOutlet.bias === 'conservative') {
-                        articles.push({
-                            id: 'opp-' + riv.id,
-                            category: 'opponents',
-                            tag: 'OPPONENT TRAIL',
-                            outlet: cOutlet,
-                            reporter: 'Sarah Caldwell · Heartland Desk',
-                            time: 'This Week',
-                            headline: rivName.toUpperCase() + ' PACKS ARENA IN ' + targetStateName.toUpperCase() + ' WITH FIERY ADDRESS',
-                            blurb: 'A capacity crowd cheered ' + rivName + ' in ' + targetStateName + ' as the candidate championed border security, deregulation, and judicial discipline. Campaign strategists noted surging grassroots donor contributions.'
-                        });
-                    } else {
-                        articles.push({
-                            id: 'opp-' + riv.id,
-                            category: 'opponents',
-                            tag: 'OPPONENT WATCH',
-                            outlet: cOutlet,
-                            reporter: 'Derrick Thorne · Policy Analyst',
-                            time: '4 days ago',
-                            headline: rivName.toUpperCase() + ' STOKES CULTURE WAR CONTROVERSY AT ' + targetStateName.toUpperCase() + ' STOP',
-                            blurb: 'Civil rights advocates called out ' + rivName + ' for inflammatory remarks targeting voting regulations and educational curriculums during a weekend campaign stop in ' + targetStateName + '.'
-                        });
-                    }
-                } else {
-                    // Moderate / Establishment report
-                    articles.push({
-                        id: 'opp-' + riv.id,
-                        category: 'opponents',
-                        tag: 'OPPONENT BLITZ',
-                        outlet: this.getOutlet('associated_press'),
-                        reporter: 'Marcus Brody · Wire Correspondent',
-                        time: 'This Week',
-                        headline: rivName.toUpperCase() + ' EXPANDS FIELD OPERATIONS AND AD BUYS ACROSS ' + targetStateName.toUpperCase(),
-                        blurb: 'With a reported war chest of $' + rivFunds + 'M, ' + rivName + ' opened several new regional field offices in ' + targetStateName + ', targeting suburban moderates and non-affiliated independent voters ahead of delegate selection.'
-                    });
-                }
-            }
-        } else {
-            // General Election Opponent Reports
-            var oppPres = (candParty === 'D' && gameData.repTicket) ? gameData.repTicket.pres : (gameData.demTicket ? gameData.demTicket.pres : null);
-            var oppVp = (candParty === 'D' && gameData.repTicket) ? gameData.repTicket.vp : (gameData.demTicket ? gameData.demTicket.vp : null);
-            var oppName = oppPres ? oppPres.name : 'The Opposition Ticket';
-            var oppVpName = oppVp ? oppVp.name : 'Running Mate';
-
-            articles.push({
-                id: 'opp-gen-1',
-                category: 'opponents',
-                tag: 'OPPONENT BLITZ',
-                outlet: this.getOutlet('associated_press'),
-                reporter: 'Marcus Brody · Wire Correspondent',
-                time: 'This Week',
-                headline: oppName.toUpperCase() + ' BLITZES RUST BELT AND SUN BELT WITH MULTI-MILLION AD BLOCKS',
-                blurb: oppName + '’s campaign reserved extensive broadcast commercial slots across Pennsylvania, Michigan, and Wisconsin this week. Strategists are focusing messaging on economic stability and industrial competitiveness in crucial swing counties.'
-            });
-
-            articles.push({
-                id: 'opp-gen-2',
-                category: 'opponents',
-                tag: 'VP TRAIL',
-                outlet: this.getOutlet('insider'),
-                reporter: 'Chloe Davenport · Beltway Insider',
-                time: 'Yesterday',
-                headline: oppVpName.toUpperCase() + ' DISPATCHED ON AGGRESSIVE COUNTY TOUR TO SHORE UP SUBURBS',
-                blurb: oppVpName + ' headlined a series of packed regional forums in key battleground counties. Leaked memos indicate the campaign is prioritizing moderate suburban women and independent ticket-splitters.'
-            });
-        }
-
-        // -------------------------------------------------------------
-        // 3. PLAYER'S RECENT CAMPAIGN MOVES (Trail, Town Halls, Rallies, Ads)
-        // -------------------------------------------------------------
-        var logs = (gameData.logs || []).slice(-10).reverse();
-        var playerStoryFound = false;
-
-        for (var i = 0; i < logs.length; i++) {
-            var raw = logs[i];
-            var txt = typeof raw === 'string' ? raw : (raw.text || '');
-
-            if (txt.includes('Town Hall') || txt.includes('townhall')) {
-                articles.push({
-                    id: 'player-th',
-                    category: 'player',
-                    tag: 'ON THE TRAIL',
-                    outlet: this.getOutlet('heartland'),
-                    reporter: 'Hank Miller · Heartland Beat',
-                    time: 'Recent Event',
-                    headline: candName.toUpperCase() + ' FIELDS SHARP CONSTITUENT INQUIRIES AT PACKED TOWN HALL',
-                    blurb: candName + ' faced unscripted, spirited dialogue from local voters during a county town hall forum. Attendees probed the campaign on policy specifics and economic timelines, with local observers noting strong community engagement.'
-                });
-                playerStoryFound = true;
-                break;
-            } else if (txt.includes('Rally') || txt.includes('rally')) {
-                var pOutlet = (candParty === 'D') ? this.getOutlet('dispatch') : this.getOutlet('sentinel');
-                articles.push({
-                    id: 'player-rally',
-                    category: 'player',
-                    tag: 'RALLY COVERAGE',
-                    outlet: pOutlet,
-                    reporter: pOutlet.reporters[0] + ' · Campaign Trail',
-                    time: 'Recent Event',
-                    headline: candName.toUpperCase() + ' ENERGIZES THOUSANDS OF SUPPORTERS IN SPIRITED RALLY',
-                    blurb: 'Supporters packed the venue as ' + candName + ' delivered a high-energy keynote address outlining the campaign’s core platform pillars. Opposing campaign monitors quickly issued counter-statements questioning the feasibility of the proposed measures.'
-                });
-                playerStoryFound = true;
-                break;
-            } else if (txt.includes('Ad') || txt.includes('ad') || txt.includes('bought') || txt.includes('broadcast')) {
-                articles.push({
-                    id: 'player-ad',
-                    category: 'player',
-                    tag: 'AIRWAVES PUSH',
-                    outlet: this.getOutlet('insider'),
-                    reporter: 'Chloe Davenport · Beltway Insider',
-                    time: 'Recent Event',
-                    headline: candName.toUpperCase() + ' EXPANDS AD BLITZ ACROSS TARGETED MEDIA MARKETS',
-                    blurb: candName + '’s campaign escalated its television and digital presence with a new wave of focused spots. Media analysts estimate the media purchase represents a decisive push to influence undecided voters in key population centers.'
-                });
-                playerStoryFound = true;
-                break;
-            }
-        }
-
-        if (!playerStoryFound) {
-            articles.push({
-                id: 'player-funds',
-                category: 'player',
-                tag: 'WAR CHEST DISPATCH',
-                outlet: this.getOutlet('financial'),
-                reporter: 'Julian Sterling · Senior Economics Editor',
-                time: 'This Week',
-                headline: candName.toUpperCase() + ' ENTERS WEEK WITH $' + (gameData.funds || 0).toFixed(1) + 'M IN CAMPAIGN WAR CHEST',
-                blurb: 'Financial disclosures show ' + candName + ' maintains strong liquidity heading into upcoming tour dates. Campaign strategists confirmed funds are allocated toward field organizer salaries and digital reservations.'
-            });
-        }
-
-        // -------------------------------------------------------------
-        // 4. RANDOM RELEVANT WORLD / NATIONAL NEWS EVENTS (Deterministic by week)
-        // -------------------------------------------------------------
-        var eventIndex1 = (week * 3 + 1) % this.NATIONAL_EVENTS_POOL.length;
-        var eventIndex2 = (week * 3 + 4) % this.NATIONAL_EVENTS_POOL.length;
-        var ev1 = this.NATIONAL_EVENTS_POOL[eventIndex1];
-        var ev2 = this.NATIONAL_EVENTS_POOL[eventIndex2];
-
-        articles.push({
-            id: 'nat-1',
-            category: 'national',
-            tag: ev1.tag,
-            outlet: this.getOutlet(ev1.outletId),
-            reporter: this.getOutlet(ev1.outletId).reporters[0] + ' · National Affairs',
-            time: 'This Week',
-            headline: ev1.headline,
-            blurb: ev1.blurb
-        });
-
-        if (eventIndex1 !== eventIndex2) {
-            articles.push({
-                id: 'nat-2',
-                category: 'national',
-                tag: ev2.tag,
-                outlet: this.getOutlet(ev2.outletId),
-                reporter: this.getOutlet(ev2.outletId).reporters[1] || this.getOutlet(ev2.outletId).reporters[0],
-                time: 'This Week',
-                headline: ev2.headline,
-                blurb: ev2.blurb
-            });
-        }
-
-        // -------------------------------------------------------------
-        // 5. BELTWAY WHISPERS / INSIDER GOSSIP
-        // -------------------------------------------------------------
-        var scoop = this.WHISPERS_POOL[week % this.WHISPERS_POOL.length];
-        articles.push({
-            id: 'whisper-1',
-            category: 'whispers',
-            tag: scoop.tag,
-            outlet: this.getOutlet(scoop.outletId),
-            reporter: 'Chloe Davenport · Chief Palace Intrigue Columnist',
-            time: 'Exclusive Scoop',
-            headline: scoop.headline,
-            blurb: scoop.blurb
-        });
-
-        // Backward compatibility blurbs for existing test runners
-        var blurbs = articles.slice(1, 4).map(function(a) {
-            return {
-                title: a.headline,
-                text: a.blurb
-            };
-        });
-
-        return {
-            outlet: this.getOutlet(),
-            dateStr: dateStr,
-            week: week,
-            lead: leadArticle,
-            articles: articles,
-            blurbs: blurbs,
-            isPrimary: isPrimary
-        };
+        var primary=typeof PrimaryNative!=='undefined'&&PrimaryNative.active(),p=primary&&PrimaryCampaign.state();
+        var now=gameData.currentDate instanceof Date?gameData.currentDate:new Date(gameData.currentDate),day=isFinite(now.getTime())?now.toISOString().slice(0,10):'';
+        var week=gameData.currentWeek||0,articles=[],outlet=this.getOutlet('associated_press'),self=this;
+        function safe(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+        function add(id,category,tag,headline,blurb){var article={id:id,category:category,tag:tag,outlet:outlet,reporter:'Campaign Desk',time:'This week',headline:safe(headline),blurb:safe(blurb)};articles.push(article);return article;}
+        var contests=p?(p.contests||[]).filter(function(c){return c.status==='complete'&&c.result&&c.date<=day&&c.date>=PrimaryRules.datePlus(day,-7);}):[];
+        var lead;
+        if(contests.length){var c=contests[contests.length-1],rank=Object.keys(c.result.votes||{}).sort(function(a,b){return c.result.votes[b]-c.result.votes[a];}),winner=PrimaryCampaign.actor(rank[0]);
+            if(winner){var margin=(c.result.shares[rank[0]]||0)-(c.result.shares[rank[1]]||0);lead=add('lead-1','lead','PRIMARY RESULTS',winner.candidate.name+' wins '+c.name,winner.candidate.name+' received '+(c.result.shares[rank[0]]||0).toFixed(1)+'% of the vote, a '+margin.toFixed(1)+'-point lead, and '+(c.result.delegates[rank[0]]||0)+' delegates. '+(contests.length>1?contests.length+' contests concluded this week.':''));}}
+        if(!lead&&p){var rows=PrimaryCampaign.getPoll(p.playerParty,null),published=p.nativePolls&&p.nativePolls['USA|'+p.playerParty],top,undecided;
+            if(published){top=Object.keys(published).filter(function(id){return id!=='Undecided'&&p.actors[id];}).sort(function(a,b){return published[b]-published[a];}).slice(0,3).map(function(id){return p.actors[id].candidate.name+' '+Number(published[id]).toFixed(1)+'%';});undecided=published.Undecided||0;}
+            else{top=rows.slice(0,3).map(function(r){return r.name+' '+(r.share*(1-(rows.undecided||0))).toFixed(1)+'%';});undecided=(rows.undecided||0)*100;}
+            lead=add('lead-1','lead','PRIMARY TRACKER','The nomination race this week',top.join(', ')+'. Undecided: '+undecided.toFixed(1)+'%. These are modeled estimates, not votes cast.');}
+        if(!lead){var poll=typeof Utils!=='undefined'&&Utils.getNationalPollingByParty?Utils.getNationalPollingByParty():null;
+            var details=poll?Object.keys(poll).filter(function(k){return Number.isFinite(Number(poll[k]));}).map(function(k){return k+' '+Number(poll[k]).toFixed(1)+'%';}).join(', '):'A national estimate is not yet available.';
+            lead=add('lead-1','lead','NATIONAL TRACKER','The general election this week',details);}
+        var debates=(gameData.debateResults||[]).filter(function(d){return d.week===week||(d.date===day);});
+        debates.forEach(function(d,i){add('debate-'+i,'national','POST-DEBATE VIEWER POLL',d.label+': '+d.results[0].name+' leads simulated viewer poll',d.results.map(function(r){return r.name+' '+r.poll.toFixed(1)+'%';}).join(', ')+'. Simulated share choosing each participant as the strongest performer; topics: '+((d.topics||[]).join(', ')||'general campaign issues')+'.');});
+        if(p){var upcoming=PrimaryCampaign.upcoming(p.playerParty,3);if(upcoming.length)add('calendar','national','ON THE CALENDAR','Next contests approach',upcoming.map(function(c){return c.name+' on '+c.date+' ('+c.delegates+' delegates)';}).join('; ')+'.');
+            (p.history||[]).filter(function(e,index,all){return all.findIndex(function(x){return x.date===e.date&&x.text===e.text;})===index&&e.date>PrimaryRules.datePlus(day,-7)&&e.date<=day&&['result','endorsement','withdrawal','scandal','convention','nomination','weather'].indexOf(e.type)>=0;}).slice(-8).forEach(function(e,i){add('event-'+i,'opponents',e.type.toUpperCase(),e.text,e.text);});}
+        (gameData.weeklyNewsEvents||[]).filter(function(text){return /economic report|national crisis|international event|market shock|gaffe|controversy/i.test(text)&&!/quiet news week/i.test(text);}).slice(-3).forEach(function(text,i){add('world-'+i,'national','DEVELOPING STORY',text,'The campaign news cycle registered this development: '+text+' The development changes the backdrop for the candidates’ next messages.');});
+        if(typeof Debates!=='undefined'&&Debates.upcoming){var next=Debates.upcoming()[0];if(next)add('upcoming-debate','national','UPCOMING DEBATE',next.label+' scheduled for '+next.date,'Projected scenario date. Campaigns can prepare and select a debate focus before the event.');}
+        if(p&&p.nativePolls&&p.nativePreviousPolls){var current=p.nativePolls['USA|'+p.playerParty],previous=p.nativePreviousPolls['USA|'+p.playerParty];
+            if(current&&previous&&Number.isFinite(current[p.playerId])&&Number.isFinite(previous[p.playerId])){var change=current[p.playerId]-previous[p.playerId],name=p.actors[p.playerId].candidate.name;
+                add('movement','player','POLL MOVEMENT',name+(Math.abs(change)<0.1?' holds steady':change>0?' gains ground':' loses ground')+' in the national primary tracker',name+' is at '+current[p.playerId].toFixed(1)+'%, '+(change>=0?'+':'')+change.toFixed(1)+' points compared with the previous published weekly estimate. Polling estimates can move without predicting the final result.');}}
+        var seen={};(gameData.weeklyNewsEvents||[]).slice(-30).forEach(function(text,i){if(seen[text]||/queued|week advanced|campaign launched/i.test(text))return;seen[text]=true;
+            if(!/rally|town hall|speech|canvass|advertis|\bads?\b|endorse|scandal|research|fundrais|debate|office|volunteer/i.test(text))return;
+            var mine=gameData.candidate&&text.indexOf(gameData.candidate.name)>=0,tag=/rally|speech|town hall/i.test(text)?'ON THE TRAIL':/ads?|advertis/i.test(text)?'ADVERTISING':/endorse/i.test(text)?'ENDORSEMENTS':'CAMPAIGN UPDATE';
+            var person=gameData.candidate&&text.indexOf(gameData.candidate.name)>=0?gameData.candidate.name:null;
+            if(!person&&p)Object.values(p.actors).some(function(a){if(text.indexOf(a.candidate.name)>=0){person=a.candidate.name;return true;}return false;});
+            var headline=person?(tag==='ADVERTISING'?person+' invests in advertising':tag==='ON THE TRAIL'?person+' returns to the campaign trail':person+' makes a campaign move'):text;
+            var detail=tag==='ADVERTISING'?' The buy adds to the campaign’s paid outreach in that area.':tag==='ON THE TRAIL'?' The appearance is part of the campaign’s effort to reach voters and energize supporters.':tag==='ENDORSEMENTS'?' Endorsements can affect coalition support and campaign strategy.':'';
+            add('trail-'+i,mine?'player':'opponents',tag,headline,text+detail);});
+        if(articles.length===1)add('resources','player','CAMPAIGN FINANCES',(gameData.candidate?gameData.candidate.name:'Campaign')+' reports current resources','The campaign has $'+Number(gameData.funds||0).toFixed(1)+' million available and '+Number(gameData.energy||0)+' energy remaining.');
+        return {outlet:this.getOutlet(),dateStr:isFinite(now.getTime())?now.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Election Season 2028',week:week,lead:lead,articles:articles,blurbs:articles.slice(1,4).map(function(a){return {title:a.headline,text:a.blurb};}),isPrimary:primary};
     },
 
     show: function() {

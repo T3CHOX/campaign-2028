@@ -135,12 +135,15 @@ var Favorability = {
         var known=base.recognition+(reach.national||0)+(state&&reach.states&&reach.states[state]||0)+(key&&reach.counties&&reach.counties[key]||0);
         known=this.clamp(known,5,98);
         net=this.clamp(net,-known,known);
-        return {favorable:(known+net)/2,unfavorable:(known-net)/2,noOpinion:100-known,net:net};
+        var impressions=record.impressions&&record.impressions[candidate.id]||{};
+        var neutral=(impressions.national&&impressions.national.neutral||0)+(state&&impressions.states&&impressions.states[state]&&impressions.states[state].neutral||0)+(key&&impressions.counties&&impressions.counties[key]&&impressions.counties[key].neutral||0);
+        neutral=this.clamp(neutral,0,known); net=this.clamp(net,-(known-neutral),known-neutral);
+        return {favorable:(known-neutral+net)/2,unfavorable:(known-neutral-net)/2,noOpinion:100-known+neutral,net:net,recognition:known,neutral:neutral,unrecognized:100-known};
     },
     area: function(candidateId,stateCode) {
         var counties=typeof Counties!=='undefined'&&Counties.countyData;
         if (!counties || !Object.keys(counties).length) return this.get(candidateId);
-        var totals={favorable:0,unfavorable:0,noOpinion:0,net:0}, weightSum=0;
+        var totals={favorable:0,unfavorable:0,noOpinion:0,net:0,recognition:0,neutral:0,unrecognized:0}, weightSum=0;
         Object.keys(counties).forEach(function(key){
             var county=counties[key];
             if (stateCode && county.s!==stateCode) return;
@@ -163,8 +166,12 @@ var Favorability = {
         var opinion=gameData.candidateOpinion||(gameData.candidateOpinion={effects:{},recognition:{}});
         var effect=opinion.effects[candidateId]||(opinion.effects[candidateId]={national:0,states:{},counties:{}});
         var reach=opinion.recognition[candidateId]||(opinion.recognition[candidateId]={national:0,states:{},counties:{}});
+        opinion.impressions=opinion.impressions||{};
+        var impressions=opinion.impressions[candidateId]||(opinion.impressions[candidateId]={national:{positive:0,negative:0,neutral:0},states:{},counties:{}});
         var scope=options.countyIds&&options.countyIds.length?'counties':options.stateCode?'states':'national';
         var keys=scope==='counties'?options.countyIds:scope==='states'?[options.stateCode]:['national'];
+        var impressionCandidate=Number(options.recognition)>0?this.candidate(candidateId):null;
+        var impressionProfile=impressionCandidate?this.profile(impressionCandidate):[20,20,60];
         keys.forEach(function(raw){
             var key=scope==='counties'&&typeof Counties!=='undefined'?Counties.normalizeFips(String(raw)):raw;
             var county=scope==='counties'&&Counties.countyData[key];
@@ -172,6 +179,16 @@ var Favorability = {
             var audience=options.segment&&county&&typeof Electorate!=='undefined'&&Electorate.share
                 ? Favorability.clamp(Electorate.share(county,options.segment)*2,0.1,1) : 1;
             var netChange=Number(delta)*audience, recognitionChange=(Number(options.recognition)||0)*audience;
+            if(recognitionChange>0){
+                var existing=(impressionProfile[0]+impressionProfile[1])+(reach.national||0)+(scope!=='national'&&reach[scope][key]||0);
+                var newReach=recognitionChange*Favorability.clamp((100-existing)/100,0.02,1);
+                var bucket=scope==='national'?impressions.national:(impressions[scope][key]||(impressions[scope][key]={positive:0,negative:0,neutral:0}));
+                var tone=options.impression||(netChange>0.05?'positive':netChange< -0.05?'negative':'neutral');
+                bucket[tone]=(bucket[tone]||0)+newReach;
+                // First exposure adds a durable opinion; later messages mostly persuade people already familiar.
+                netChange+=(tone==='positive'?1:tone==='negative'?-1:0)*newReach*0.65;
+                recognitionChange=newReach;
+            }
             if (scope==='national') { effect.national=Favorability.clamp(effect.national+netChange,-35,35); reach.national=Favorability.clamp(reach.national+recognitionChange,-10,25); }
             else { effect[scope][key]=Favorability.clamp((effect[scope][key]||0)+netChange,-35,35); reach[scope][key]=Favorability.clamp((reach[scope][key]||0)+recognitionChange,-10,25); }
         });

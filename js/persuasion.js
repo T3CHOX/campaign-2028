@@ -97,7 +97,7 @@ var Persuasion = {
 
     // v2: Check turn budget constraints
     checkTurnBudget: function(action) {
-        if (typeof TURN_BUDGET === 'undefined') return true;
+        if (action.type === 'DEBATE_PREP' || typeof TURN_BUDGET === 'undefined') return true;
         // Check max states per turn
         if (!gameData.turnStatesUsed) gameData.turnStatesUsed = [];
         if (gameData.turnStatesUsed.indexOf(action.state) === -1) {
@@ -120,7 +120,7 @@ var Persuasion = {
     // Queue a campaign action (doesn't apply immediately)
     queueAction: function(action) {
         // Validate action structure
-        if (!action.type || !action.state) {
+        if (!action.type || (!action.state && action.type !== 'DEBATE_PREP')) {
             console.error('Invalid action structure:', action);
             return false;
         }
@@ -153,7 +153,7 @@ var Persuasion = {
         
         // Track turn budget
         if (!gameData.turnStatesUsed) gameData.turnStatesUsed = [];
-        if (gameData.turnStatesUsed.indexOf(action.state) === -1) {
+        if (action.type !== 'DEBATE_PREP' && gameData.turnStatesUsed.indexOf(action.state) === -1) {
             gameData.turnStatesUsed.push(action.state);
         }
         if (!gameData.turnActionCounts) gameData.turnActionCounts = {};
@@ -209,6 +209,8 @@ var Persuasion = {
             } else if (action.type === 'OPPO_RESEARCH') {
                 this.applyOppoResearchAction(action);
             }
+            var labels={RALLY:'held a rally',SPEECH:'gave a campaign speech',AD:'ran an advertisement',FIELD:'conducted field organizing',DIGITAL:'ran digital outreach',SURROGATE:'sent a surrogate'};
+            if(labels[action.type]){var place=STATES[action.state]&&STATES[action.state].name||action.state||'the campaign trail';Utils.addLog((gameData.candidate&&gameData.candidate.name||'The campaign')+' '+labels[action.type]+' in '+place+(action.issueId?' on '+action.issueId:'')+'.');}
         }
         
         // v1 Spec Ticket 13: Spatial Autocorrelation for County Results

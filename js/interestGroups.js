@@ -8,30 +8,30 @@ const INTEREST_GROUPS = {
     white: {
         name: 'White Voters',
         category: 'Racial/Ethnic',
-        baseline: 2, // Slight R lean
-        priorities: ['economy', 'taxation', 'immigration'],
-        // 2024 validated-voter reference: Harris 43%, Trump 55%.
-        support: { D: 43, R: 55, I: 2, G: 0, L: 0, PSL: 0 },
+        baseline: 1, // Slight R lean (calibrated across 2020/2024/2026)
+        priorities: ['economy', 'democracy', 'immigration', 'taxation'],
+        // Multi-cycle weighted reference (2020: 20%, 2024: 35%, 2026: 45%)
+        support: { D: 47, R: 52, I: 1, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I'
     },
     black: {
         name: 'African American',
         category: 'Racial/Ethnic',
-        baseline: -7, // Strong D lean
-        priorities: ['criminal', 'healthcare', 'economy'],
-        // 2024 validated-voter reference: Harris 83%, Trump 15%.
-        support: { D: 83, R: 15, I: 2, G: 0, L: 0, PSL: 0 },
+        baseline: -8, // Strong D lean
+        priorities: ['economy', 'democracy', 'healthcare', 'civil_rights'],
+        // Multi-cycle weighted reference (2020: 20%, 2024: 35%, 2026: 45%)
+        support: { D: 88, R: 11, I: 1, G: 0, L: 0, PSL: 0 },
         elasticity: 0.2,
         thirdPartyPath: 'I'
     },
     hispanic: {
         name: 'Hispanic/Latino',
         category: 'Racial/Ethnic',
-        baseline: -3,
-        priorities: ['immigration', 'economy', 'healthcare'],
-        // 2024 validated-voter reference: Harris 51%, Trump 48%.
-        support: { D: 51, R: 48, I: 1, G: 0, L: 0, PSL: 0 },
+        baseline: -4,
+        priorities: ['economy', 'democracy', 'immigration', 'healthcare'],
+        // Multi-cycle weighted reference (2020: 20%, 2024: 35%, 2026: 45%)
+        support: { D: 61, R: 38, I: 1, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I',
         ageSkew: null
@@ -39,10 +39,10 @@ const INTEREST_GROUPS = {
     asian: {
         name: 'Asian American',
         category: 'Racial/Ethnic',
-        baseline: -2,
-        priorities: ['economy', 'healthcare', 'immigration'],
-        // 2024 validated-voter reference: Harris 57%, Trump 40%.
-        support: { D: 57, R: 40, I: 3, G: 0, L: 0, PSL: 0 },
+        baseline: -4,
+        priorities: ['economy', 'democracy', 'healthcare', 'education'],
+        // Multi-cycle weighted reference (2020: 20%, 2024: 35%, 2026: 45%)
+        support: { D: 66, R: 33, I: 1, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I',
         ageSkew: null
@@ -52,8 +52,8 @@ const INTEREST_GROUPS = {
         category: 'Racial/Ethnic',
         baseline: -4, // Moderate D lean
         priorities: ['healthcare', 'environment', 'economy'],
-        // 2024 American Electorate Voter Poll: Harris 57%, Trump 39%.
-        support: { D: 57, R: 39, I: 4, G: 0, L: 0, PSL: 0 },
+        // Multi-cycle weighted reference
+        support: { D: 58, R: 38, I: 4, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I'
     },
@@ -176,9 +176,9 @@ const INTEREST_GROUPS = {
     college: {
         name: 'College Educated',
         category: 'Demographic',
-        baseline: -2,
-        priorities: ['economy', 'climate', 'healthcare'],
-        support: { D: 58, R: 42, I: 0, G: 0, L: 0, PSL: 0 },
+        baseline: -3,
+        priorities: ['democracy', 'healthcare', 'climate', 'economy'],
+        support: { D: 57, R: 43, I: 0, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I',
         ageSkew: 'young'
@@ -186,27 +186,47 @@ const INTEREST_GROUPS = {
     noncollege: {
         name: 'Non-College',
         category: 'Demographic',
-        baseline: 2, // Slight R lean
-        priorities: ['economy', 'jobs', 'immigration'],
-        support: { D: 43, R: 57, I: 0, G: 0, L: 0, PSL: 0 },
+        baseline: 3, // R lean
+        priorities: ['economy', 'immigration', 'trade', 'healthcare'],
+        support: { D: 37, R: 62, I: 1, G: 0, L: 0, PSL: 0 },
+        elasticity: 0.8,
+        thirdPartyPath: 'I'
+    },
+    whitewcollege: {
+        name: 'White w/College',
+        category: 'Demographic',
+        baseline: -3,
+        priorities: ['democracy', 'economy', 'healthcare', 'climate'],
+        // 2026 exit poll: 61% D / 37.5% R; 3-cycle anchor: 56.7% D / 43.3% R
+        support: { D: 57, R: 42, I: 1, G: 0, L: 0, PSL: 0 },
+        elasticity: 0.8,
+        thirdPartyPath: 'I'
+    },
+    whitenocollege: {
+        name: 'White no College',
+        category: 'Demographic',
+        baseline: 5,
+        priorities: ['economy', 'immigration', 'trade', 'healthcare'],
+        // 2026 exit poll: 39.6% D / 58.4% R; 3-cycle anchor: 37.1% D / 62.9% R
+        support: { D: 37, R: 61, I: 2, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I'
     },
     suburban: {
         name: 'Suburban Voters',
         category: 'Demographic',
-        baseline: 0, // Neutral
-        priorities: ['economy', 'healthcare', 'education'],
-        support: { D: 52, R: 48, I: 0, G: 0, L: 0, PSL: 0 },
+        baseline: -2, // Shifted D in multi-cycle
+        priorities: ['economy', 'democracy', 'healthcare', 'education'],
+        support: { D: 56, R: 43, I: 1, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I'
     },
     urban: {
         name: 'Urban',
         category: 'Demographic',
-        baseline: -5,
+        baseline: -6,
         priorities: ['climate', 'healthcare', 'criminal'],
-        support: { D: 65, R: 33, I: 2, G: 0, L: 0, PSL: 0 },
+        support: { D: 69, R: 29, I: 2, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I',
         ageSkew: 'young'
@@ -214,21 +234,61 @@ const INTEREST_GROUPS = {
     rural: {
         name: 'Rural',
         category: 'Demographic',
-        baseline: 5,
-        priorities: ['economy', 'guns', 'trade'],
-        support: { D: 29, R: 69, I: 2, G: 0, L: 0, PSL: 0 },
+        baseline: 4,
+        priorities: ['economy', 'immigration', 'guns', 'trade'],
+        support: { D: 36, R: 62, I: 2, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I',
         ageSkew: 'old'
     },
+    early: {
+        name: 'Early Voters',
+        category: 'Demographic',
+        baseline: -5,
+        priorities: ['democracy', 'economy', 'abortion', 'healthcare'],
+        // 2026 exit poll: 64.1% D / 34.9% R
+        support: { D: 64, R: 35, I: 1, G: 0, L: 0, PSL: 0 },
+        elasticity: 0.8,
+        thirdPartyPath: 'I'
+    },
+    electionday: {
+        name: 'Election Day Voters',
+        category: 'Demographic',
+        baseline: 3,
+        priorities: ['economy', 'immigration', 'democracy', 'trade'],
+        // 2026 exit poll: 44.9% D / 52.6% R
+        support: { D: 45, R: 53, I: 2, G: 0, L: 0, PSL: 0 },
+        elasticity: 0.8,
+        thirdPartyPath: 'I'
+    },
     youth: {
         name: 'Youth (18-24)',
         category: 'Age',
-        baseline: -5, // Strong D lean
-        priorities: ['climate', 'abortion', 'economy'], 
-        support: { D: 60, R: 35, I: 3, G: 2, L: 0, PSL: 0 },
+        baseline: -6, // Strong D lean
+        priorities: ['economy', 'abortion', 'healthcare', 'foreign'], 
+        support: { D: 68, R: 28, I: 2, G: 2, L: 0, PSL: 0 },
         elasticity: 0.2,
         thirdPartyPath: 'G'
+    },
+    age18_29: {
+        name: '18–29 Voters',
+        category: 'Age',
+        baseline: -8,
+        priorities: ['economy', 'abortion', 'healthcare', 'foreign'],
+        // 2026 exit poll: 73.6% D / 23.9% R
+        support: { D: 71, R: 25, I: 2, G: 2, L: 0, PSL: 0 },
+        elasticity: 0.3,
+        thirdPartyPath: 'G'
+    },
+    age18_44: {
+        name: '18–44 Voters',
+        category: 'Age',
+        baseline: -6,
+        priorities: ['economy', 'democracy', 'healthcare', 'abortion'],
+        // 2026 exit poll: 66.7% D / 30.8% R
+        support: { D: 65, R: 32, I: 2, G: 1, L: 0, PSL: 0 },
+        elasticity: 0.6,
+        thirdPartyPath: 'I'
     },
     age25_44: {
         name: 'Adults (25-44)',
@@ -251,9 +311,19 @@ const INTEREST_GROUPS = {
     seniors: {
         name: 'Seniors (65+)',
         category: 'Age',
-        baseline: 4, // Moderate R lean
-        priorities: ['healthcare', 'taxation', 'criminal'],
-        support: { D: 44, R: 54, I: 2, G: 0, L: 0, PSL: 0 },
+        baseline: 0, // Parity in 2026 exit poll
+        priorities: ['democracy', 'economy', 'healthcare', 'immigration'],
+        support: { D: 49, R: 50, I: 1, G: 0, L: 0, PSL: 0 },
+        elasticity: 0.8,
+        thirdPartyPath: 'I'
+    },
+    age65: {
+        name: '65+ Voters',
+        category: 'Age',
+        baseline: 0,
+        priorities: ['democracy', 'economy', 'healthcare', 'immigration'],
+        // 2026 exit poll: 50.4% D / 49.0% R
+        support: { D: 50, R: 49, I: 1, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I'
     },
@@ -316,12 +386,23 @@ const INTEREST_GROUPS = {
         thirdPartyPath: 'I'
     },
     
+    men: {
+        name: 'Men Voters',
+        category: 'Gender/Orientation',
+        baseline: 1, // Slight R lean (3-cycle anchor: 48% D / 50% R)
+        priorities: ['economy', 'democracy', 'immigration', 'tariffs_cost'],
+        support: { D: 48, R: 50, I: 2, G: 0, L: 0, PSL: 0 },
+        elasticity: 0.8,
+        thirdPartyPath: 'I',
+        ageSkew: null
+    },
+
     women: {
         name: 'Women Voters',
         category: 'Gender/Orientation',
-        baseline: -2,
-        priorities: ['healthcare', 'abortion', 'economy'],
-        support: { D: 53, R: 44, I: 3, G: 0, L: 0, PSL: 0 },
+        baseline: -3, // Moderate D lean (3-cycle anchor: 57% D / 42% R)
+        priorities: ['economy', 'democracy', 'abortion', 'healthcare'],
+        support: { D: 57, R: 42, I: 1, G: 0, L: 0, PSL: 0 },
         elasticity: 0.8,
         thirdPartyPath: 'I',
         ageSkew: null
@@ -387,7 +468,15 @@ const PLAYER_GROUP_DESCRIPTIONS = {
     maga: 'MAGA is a populist-nationalist movement built around the belief that established political, media, corporate, and bureaucratic institutions have failed ordinary Americans. Its supporters commonly emphasize border enforcement, national sovereignty, cultural traditionalism, trade protection, law and order, and loyalty to a confrontational style of leadership. The movement includes rural, exurban, working-class, evangelical, and online constituencies with different economic interests but a shared distrust of the political establishment.',
     centrists: 'Centrists are voters who prefer practical, incremental, or cross-party solutions and are often uncomfortable with ideological extremes. They can include moderate Democrats, moderate Republicans, independents, and voters who make different choices issue by issue rather than identifying strongly with a party. Candidates compete for them through messages about competence, affordability, stability, public safety, fiscal responsibility, and reducing political conflict.',
     lgbtq_community: 'LGBTQ+ voters include lesbian, gay, bisexual, transgender, queer, and other sexual- and gender-minority people across every race, religion, age, class, and region. Their political context includes civil-rights protections, employment and housing discrimination, health care, family recognition, youth policy, public safety, and debates over gender identity. The community is diverse, but candidates’ language and record on equal treatment can strongly affect trust and turnout.',
+    men: 'Men voters represent approximately 47% to 49% of the electorate across cycles, with distinct political variations across age, education, and race. In recent cycles, men have shown heightened sensitivity to the economy, immigration, tariffs, and industrial/trade policy.',
     women: 'Women voters are a cross-cutting constituency spanning every race, age, religion, occupation, and partisan identity. They often experience public policy through health care, pregnancy and abortion access, caregiving, wages, education, housing, safety, and family finances, while also responding to national security and cultural issues. The group is not politically uniform, but candidates’ positions on reproductive autonomy and the practical costs of family life can be especially consequential.',
+    whitewcollege: 'White voters with a college degree have become one of the most distinctive and rapidly shifting demographic blocs, prioritizing democratic norms, climate policy, healthcare, and educational freedom, while showing strong opposition to institutional disruption.',
+    whitenocollege: 'White voters without a four-year college degree remain a core working-class voting bloc across industrial and rural regions, prioritizing inflation, border security, trade protectionism, and domestic manufacturing.',
+    early: 'Early and absentee/mail-in voters cast their ballots in the weeks leading up to Election Day. Their participation is heavily influenced by state balloting laws, organized ground mobilization, and high partisan enthusiasm.',
+    electionday: 'Election Day voters turn out in person on the final Tuesday, often deciding late, responding to late-cycle breaking news, economic conditions, and high-intensity closing arguments.',
+    age18_29: 'Young voters aged 18 to 29 represent the newest generation of voters, emphasizing housing affordability, foreign policy/anti-war stances, reproductive autonomy, and systemic equity.',
+    age18_44: 'Voters aged 18 to 44 span younger workers, students, and early-career parents navigating high living costs, childcare, reproductive rights, and technological change.',
+    age65: 'Senior voters aged 65 and older maintain the highest turnout rates in the country, prioritizing Social Security, Medicare stability, democratic institutions, and cost-of-living predictability.',
     genz: 'Generation Z is the cohort coming of age in an era of smartphones, social media, climate anxiety, political polarization, school disruption, and high housing and education costs. Its members are racially diverse and include students, workers, young parents, military personnel, and people outside college settings. Their participation is shaped by digital communication, peer networks, distrust of institutions, and whether campaigns offer credible plans for economic security and personal rights.',
     suburban_women: 'Suburban women combine the concerns of suburban households with the policy experiences of women as workers, caregivers, parents, homeowners, renters, and patients. This is a politically mixed constituency: some prioritize abortion rights and public schools, others emphasize taxes, crime, immigration, or religious values, and many are sensitive to candidates’ temperament. Campaigns often compete here through messages about family finances, safety, education, health care, housing, and governing stability.',
     hispanic_004: 'Mexican American voters include families whose roots may reach back generations in the Southwest as well as newer immigrants and descendants of migrants from across Mexico. Communities vary between border regions, large cities, agricultural areas, and fast-growing suburbs, with different experiences of labor, immigration, language, and cultural identity. Wages, prices, immigration enforcement, education, health care, public safety, and family opportunity are common campaign contexts.',
@@ -404,27 +493,24 @@ const PLAYER_GROUP_DESCRIPTIONS = {
     other_race: 'Voters who select another race category include people whose identities do not fit neatly into the major federal race categories or who describe themselves using a national, ethnic, Indigenous, or other community identity. This is a diverse residual category rather than a unified culture or political movement. Campaigns should avoid assuming a common ideology and instead focus on the local communities, family histories, and policy concerns represented in a given constituency.'
 };
 
-// National 2024 reference anchors used by the electorate's initialization
-// rake. They apply only to the exclusive racial/ethnic cells and use a
-// Democratic-versus-Republican denominator, leaving any active third-party
-// county shares intact. They do not describe a uniform voter within a group.
-//
-// Pew's post-election validated-voter study supplies the White, Black,
-// Hispanic and Asian values. The Native reference uses the 2024 American
-// Electorate Voter Poll, whose Native sample was designed to address the
-// limitations of conventional national exit-poll sampling for this group.
+// National multi-cycle reference anchors (2020: 20%, 2024: 35%, 2026: 45%)
+// used by the electorate's initialization rake. They apply to exclusive racial/ethnic
+// cells and use a Democratic-versus-Republican denominator, leaving any active third-party
+// county shares intact.
 var REFERENCE_2024_RACE_VOTE_CHOICE = {
-    year: 2024,
+    year: 2026,
+    method: 'Tri-cycle weighted anchor (2020: 20%, 2024: 35%, 2026 Midterm: 45%)',
     source: {
         pew: 'https://www.pewresearch.org/politics/2025/06/26/voting-patterns-in-the-2024-election/',
-        native: 'https://www.brookings.edu/articles/the-native-american-vote-in-the-2024-presidential-election/'
+        native: 'https://www.brookings.edu/articles/the-native-american-vote-in-the-2024-presidential-election/',
+        midterm2026: '2026 Midterm National Exit Poll Cross-Tabulations'
     },
     twoPartyDemocraticShare: {
-        white: 43 / (43 + 55),
-        black: 83 / (83 + 15),
-        hispanic: 51 / (51 + 48),
-        asian: 57 / (57 + 40),
-        native: 57 / (57 + 39)
+        white: 0.465,
+        black: 0.884,
+        hispanic: 0.609,
+        asian: 0.660,
+        native: 0.585
     }
 };
 
@@ -464,20 +550,28 @@ var BASE_TURNOUT_RATES = {
     military: 0.70,
     college: 0.7900,
     noncollege: 0.5200,
+    whitewcollege: 0.8100,
+    whitenocollege: 0.5700,
     suburban: 0.69,
     urban: 0.61,
     rural: 0.66,
     youth: 0.4851,
+    age18_29: 0.4500,
+    age18_44: 0.5500,
     age25_44: 0.5999,
     age45_64: 0.7140,
     seniors: 0.7561,
+    age65: 0.7600,
     genz: 0.4851,
     progressives: 0.78,
     libertarians: 0.67,
     maga: 0.82,
     centrists: 0.63,
     lgbtq_community: 0.71,
-    women: 0.66
+    men: 0.64,
+    women: 0.67,
+    early: 0.75,
+    electionday: 0.60
 };
 
 // Candidate/VP group modifiers are embedded directly in CANDIDATES and VPS entries as groupBoosts/groupDebuffs.

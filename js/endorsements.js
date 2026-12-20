@@ -567,7 +567,8 @@ var Endorsers = {
         
         // 1. Check Primary Campaign Active Roster
         if (typeof PrimaryCampaign !== 'undefined' && PrimaryCampaign.state && PrimaryCampaign.state()) {
-            var activeActors = PrimaryCampaign.roster(null, true);
+            var primaryState = PrimaryCampaign.state();
+            var activeActors = Object.keys(primaryState.actors || {}).map(function(id){ return primaryState.actors[id]; });
             for (var i = 0; i < activeActors.length; i++) {
                 var act = activeActors[i];
                 if (act.status === 'active' || act.status === 'nominated') {

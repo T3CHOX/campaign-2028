@@ -93,17 +93,8 @@ var Screens = {
 
         var color = party.color;
         var body = document.getElementById('party-page-body');
-        var headerInfo = document.getElementById('pp-header-info');
-
-        // Determine step info
-        var flowIdx = this.selectionFlow.indexOf(partyCode);
-        var totalParties = this.selectionFlow.length;
         var isPlayerParty = partyCode === gameData.selectedParty;
         var isThirdParty = partyCode !== 'D' && partyCode !== 'R';
-        var phaseLabel = phase === 'pres' ? 'Presidential Nominee' : 'Vice Presidential Nominee';
-        var stepNum = (flowIdx * 2) + (phase === 'vp' ? 2 : 1);
-        var totalSteps = totalParties * 2;
-        headerInfo.innerText = '';
 
         // Build banner HTML
         var logoName = this._getPartyLogoFile(partyCode);
@@ -120,7 +111,7 @@ var Screens = {
 
         // Build candidate/vp tiles
         var roleLabel = isPlayerParty ?
-            (phase === 'pres' ? 'Choose Your Presidential Nominee' : 'Choose Your Running Mate') :
+            (phase === 'pres' ? 'Select Your Candidate' : 'Choose Your Running Mate') :
             (phase === 'pres' ? 'Select ' + party.name + ' Nominee' : 'Select ' + party.name + ' VP');
 
         var tilesHTML = '<div class="candidate-tiles-row" id="pp-tiles-row">';
@@ -172,7 +163,6 @@ var Screens = {
         var footerHTML =
             '<div class="party-page-footer">' +
                 '<button class="pp-back-btn" onclick="Screens.goPartyPageBack()">&larr; BACK</button>' +
-                '<span class="pp-step-indicator">' + party.name.toUpperCase() + ' &bull; ' + phaseLabel.toUpperCase() + '</span>' +
                 '<button class="pp-continue-btn" id="pp-continue-btn" style="--pp-btn-color:' + color + '; color:' + color + ';" disabled onclick="Screens.advancePartyPage()">' +
                     continueLabel +
                 '</button>' +

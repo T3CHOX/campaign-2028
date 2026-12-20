@@ -1729,6 +1729,57 @@ Object.assign(app, {
     goToScreen: function(id) { Screens.goTo(id); },
     selParty: function(code) { Screens.selectParty(code); },
     setCampaignMapMode: function(mode) { if (typeof Campaign !== 'undefined') Campaign.setMapMode(mode); },
+
+    initMapModeToggle: function() {
+        var box = document.getElementById('campaign-map-mode-toggle');
+        if (!box || box.dataset.toggleInit) return;
+        var burger = document.getElementById('map-mode-burger-btn');
+        var controls = document.getElementById('map-mode-expandable');
+        if (!burger || !controls) return;
+        box.dataset.toggleInit = 'true';
+        var shrinkTimer = null;
+        var hovered = false;
+
+        function setExpanded(expanded) {
+            box.classList.toggle('expanded', expanded);
+            burger.setAttribute('aria-expanded', String(expanded));
+            controls.inert = !expanded;
+        }
+
+        function scheduleShrink() {
+            clearTimeout(shrinkTimer);
+            shrinkTimer = setTimeout(function() {
+                var focused = document.activeElement;
+                if (!hovered && !(controls.contains(focused) && focused.matches(':focus-visible'))) {
+                    setExpanded(false);
+                }
+            }, 10000);
+        }
+
+        function touchExpand() {
+            setExpanded(true);
+            scheduleShrink();
+        }
+
+        box.addEventListener('pointerenter', function(event) {
+            if (event.pointerType !== 'mouse') return;
+            hovered = true;
+            setExpanded(true);
+            clearTimeout(shrinkTimer);
+        });
+
+        box.addEventListener('pointerleave', function(event) {
+            if (event.pointerType !== 'mouse') return;
+            hovered = false;
+            scheduleShrink();
+        });
+
+        box.addEventListener('pointerdown', touchExpand);
+        box.addEventListener('change', touchExpand);
+        box.addEventListener('focusin', touchExpand);
+        box.addEventListener('focusout', scheduleShrink);
+        burger.addEventListener('click', touchExpand);
+    },
     getAllCandidatesGroupedByParty: function() {
         var partyOrder = ['D', 'R', 'G', 'L', 'I', 'PSL'];
         var partyNames = {
@@ -2037,9 +2088,12 @@ Object.assign(app, {
         var html = '';
         for (var i = 0; i < endorsersToShow.length; i++) {
             var e = endorsersToShow[i];
-            var rel = Number(Endorsers.relationships[e.id]) || 0;
+            var primaryActive=typeof PrimaryNative!=='undefined' && PrimaryNative.active();
+            var primaryState=primaryActive?PrimaryCampaign.state():null;
+            var rel = primaryActive ? PrimaryNative.endorserRelationship(e,PrimaryCampaign.player()) : (Number(Endorsers.relationships[e.id]) || 0);
             var threshold = Number(e.threshold) || 0;
-            var isEndorsed = rel >= threshold;
+            var owner=primaryState && primaryState.endorserAssignments[e.id] && PrimaryCampaign.actor(primaryState.endorserAssignments[e.id]);
+            var isEndorsed = primaryActive ? !!(owner && owner.id===primaryState.playerId) : rel >= threshold;
             var progress = Math.max(0, Math.min(100, ((rel + 100) / (threshold + 100)) * 100));
             var safeId = String(e.id).replace(/[^a-zA-Z0-9_-]/g, '');
             html += '<article class="endorser-card' + (isEndorsed ? ' is-endorsed' : '') + '">';
@@ -2049,6 +2103,14 @@ Object.assign(app, {
             if (isEndorsed) html += '<span class="endorser-status">ENDORSED</span>';
             html += '</div><div class="endorser-meter-label"><span>Relationship ' + rel + '</span><span>Endorsement at ' + threshold + '</span></div>';
             html += '<div class="endorser-meter" role="progressbar" aria-label="Relationship toward endorsement" aria-valuemin="-100" aria-valuemax="' + threshold + '" aria-valuenow="' + rel + '"><span style="width:' + progress.toFixed(1) + '%"></span></div>';
+            if(primaryActive){
+                if(owner)html += '<p class="endorser-benefit">Endorsed: '+escapeHtml(owner.candidate.name)+'</p>';
+                else if(!PrimaryNative.endorserEligible(e,PrimaryCampaign.player()))html += '<p class="endorser-benefit">Currently withholding endorsement or incompatible with this campaign.</p>';
+                html += '<div class="endorser-candidate-relations" aria-label="Candidate relationships">'+Object.keys(primaryState.actors).map(function(id){
+                    var a=primaryState.actors[id],value=PrimaryNative.endorserRelationship(e,a);
+                    return '<span class="endorser-candidate-relation" title="'+escapeHtml(a.candidate.name)+': '+value+'"><img src="'+escapeHtml(a.candidate.img||'images/scenario.jpg')+'" alt=""><span>'+escapeHtml(a.candidate.name)+'</span><strong>'+value+'</strong></span>';
+                }).join('')+'</div>';
+            }
             if (isEndorsed && e.type === 'individual') {
                 html += '<p class="endorser-benefit">Surrogate rallies available: ' + (Endorsers.rallyCredits[e.id] || 0) + '</p>';
             }
@@ -2519,19 +2581,98 @@ Object.assign(app, {
     },
 
     openFieldModal: function() {
-        if (!gameData.selectedState) {
-            Utils.showToast("Select a state first!");
-            return;
-        }
-        var modal = document.getElementById('ground-ops-modal');
-        if (!modal) return;
-        this.updateGroundOpsPanel();
-        modal.classList.remove('hidden');
+        if (!document.getElementById('ground-ops-container')) return;
+        this.fieldPanelOpen = !this.fieldPanelOpen;
+        window.isTvAdsMode = false;
+        this.renderTvAdsMode();
     },
 
-    closeFieldModal: function() {
-        var modal = document.getElementById('ground-ops-modal');
-        if (modal) modal.classList.add('hidden');
+    renderFieldPanel: function() {
+        var panel = document.getElementById('ground-ops-container');
+        if (!panel) return;
+        var county = Counties.countyData[gameData.selectedCounty];
+        panel.hidden = !county || !this.fieldPanelOpen;
+        document.getElementById('btn-ground-ops').setAttribute('aria-expanded', String(!panel.hidden));
+        if (panel.hidden) return;
+        document.getElementById('surrogate-container').style.display = 'none';
+        panel.replaceChildren(document.getElementById('county-field-template').content.cloneNode(true));
+        var nodes = GroundOps.localOffices(county.fips), settings = GroundOps.directives(county);
+        var capacity = GroundOps.officeTerms(county).capacity, upkeep = settings.surge ? 1.65 : 1;
+        panel.querySelector('.field-count').textContent = nodes.length + ' / ' + capacity + ' offices';
+        var list = panel.querySelector('.field-locations');
+        nodes.forEach(function(node, index) {
+            var card = document.createElement('article');
+            card.className = 'field-office-card';
+            var tier = node.tier || 1, week = GroundOps.officeWeek();
+            var power = Math.round(GroundOps.maturity(node, week) * 100);
+            card.innerHTML = '<strong>Office ' + (index + 1) + ' · Tier ' + tier + ' ' + GroundOps.tiers[tier - 1].name + '</strong>' +
+                '<span>Week ' + Math.max(1, Math.min(4, week - node.opened + 1)) + ' of 4 · ' + power + '% operational</span>' +
+                '<progress aria-label="Office maturity" max="100" value="' + power + '"></progress>' +
+                '<small>$' + (node.rent * upkeep).toFixed(3) + 'M weekly upkeep</small>';
+            var actions = document.createElement('div');
+            actions.className = 'field-office-actions';
+            if (tier < GroundOps.tiers.length) {
+                var upgrade = document.createElement('button');
+                var cost = GroundOps.officeTerms(county, tier + 1).cost - GroundOps.officeTerms(county, tier).cost;
+                upgrade.textContent = 'Upgrade Tier · $' + cost.toFixed(2) + 'M';
+                upgrade.disabled = gameData.funds < cost;
+                upgrade.onclick = function() { if (GroundOps.upgradeOffice(node)) app.refreshCountyGroundOps(); };
+                actions.appendChild(upgrade);
+            }
+            var close = document.createElement('button');
+            close.textContent = 'Close Office';
+            close.onclick = function() { if (GroundOps.closeFieldOffice(node)) app.refreshCountyGroundOps(); };
+            actions.appendChild(close);
+            card.appendChild(actions);
+            list.appendChild(card);
+        });
+        if ((gameData.groundOps.nodes || []).some(function(node) {
+            return !node.owner && node.fips === county.fips && node.closed != null && GroundOps.maturity(node, GroundOps.officeWeek()) > 0;
+        })) list.insertAdjacentHTML('beforeend', '<p>Volunteers are winding down after an office closure.</p>');
+
+        var tierSelect = panel.querySelector('#field-tier'), open = panel.querySelector('[data-op=office]');
+        GroundOps.tiers.forEach(function(tier, index) {
+            tierSelect.add(new Option('Tier ' + (index + 1) + ' (' + tier.name + ')', index + 1));
+        });
+        var completion = new Date(new Date(gameData.currentDate).getTime() + 21 * 86400000);
+        function quote() {
+            var terms = GroundOps.officeTerms(county, Number(tierSelect.value));
+            panel.querySelector('.field-quote').textContent = '$' + terms.cost.toFixed(2) + 'M setup · 1 energy · $' +
+                (terms.rent * upkeep).toFixed(3) + 'M/week · fully operational ' +
+                completion.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+            open.disabled = nodes.length >= capacity || gameData.funds < terms.cost || gameData.energy < 1;
+        }
+        tierSelect.onchange = quote;
+        quote();
+        open.onclick = function() {
+            if (GroundOps.openFieldOffice(county.s, county.fips, null, Number(tierSelect.value))) app.refreshCountyGroundOps();
+        };
+        panel.querySelectorAll('[name=field-focus]').forEach(function(radio) {
+            radio.checked = radio.value === settings.focus;
+            radio.disabled = (radio.value === 'registration' && !settings.registration) || (radio.value === 'gotv' && !settings.late);
+            radio.onchange = function() {
+                GroundOps.setDirectives(county, {focus:radio.value});
+                app.updateGroundOpsPanel();
+            };
+        });
+        panel.querySelector('.field-availability').textContent = [
+            !settings.registration && 'Registration is closed.',
+            !settings.late && 'GOTV opens six weeks before the contest.'
+        ].filter(Boolean).join(' ');
+        var surge = panel.querySelector('#field-surge');
+        surge.checked = settings.surge;
+        surge.disabled = !settings.late;
+        surge.onchange = function() {
+            GroundOps.setDirectives(county, {surge:surge.checked});
+            app.refreshCountyGroundOps();
+            document.getElementById('field-surge').focus();
+        };
+    },
+
+    refreshCountyGroundOps: function() {
+        this.updateGroundOpsPanel();
+        Campaign.updateHUD();
+        this.renderFieldPanel();
     },
 
     openDigitalModal: function() {
@@ -2617,37 +2758,6 @@ Object.assign(app, {
         }
     },
 
-    runGroundOp: function(type) {
-        var state = gameData.selectedState;
-        if (!state) return;
-        var success = false;
-        
-        if (type === 'office') {
-            success = GroundOps.openFieldOffice(state, null);
-        } else if (type === 'staff') {
-            var intensity = parseInt(document.getElementById('go-staff-intensity').value) || 1;
-            success = GroundOps.hireFieldStaff(state, intensity);
-        } else if (type === 'canvass') {
-            var intensity = parseInt(document.getElementById('go-canvass-intensity').value) || 1;
-            success = GroundOps.deployCanvassers(state, intensity);
-        } else if (type === 'voterfile') {
-            success = GroundOps.investVoterFile(state);
-        } else if (type === 'gotv') {
-            success = GroundOps.activateGOTV(state);
-        } else if (type === 'polling') {
-            this.commissionInternalPoll();
-            return;
-        }
-        
-        if (success) {
-            this.updateGroundOpsPanel();
-            Campaign.updateHUD();
-            Campaign.clickState(state);
-        } else {
-            Utils.showToast("Insufficient funds or requirements not met.");
-        }
-    },
-
     runDigitalPreset: function(preset) {
         var state = gameData.selectedState;
         if (!state) return;
@@ -2725,38 +2835,25 @@ Object.assign(app, {
     },
     
     updateGroundOpsPanel: function() {
-        var state = gameData.selectedState;
-        if (!state || !gameData.groundOps) return;
-        
-        var ops = gameData.groundOps;
-        var officeCount = (ops.offices && ops.offices[state]) ? ops.offices[state].count : 0;
-        var staffLevel = (ops.staffLevels && ops.staffLevels[state]) ? ops.staffLevels[state] : 0;
-        var vols = (ops.volunteerPools && ops.volunteerPools[state]) ? ops.volunteerPools[state] : 0;
-        var vfQuality = (ops.voterFiles && ops.voterFiles[state]) ? (ops.voterFiles[state].quality || 0) : 0.2;
-        var gotv = (ops.gotv && ops.gotv[state]) ? ops.gotv[state].activated : false;
-
-        var setAll = function(id, text, color) {
-            var els = document.querySelectorAll('#' + id);
-            for (var i = 0; i < els.length; i++) {
-                els[i].innerText = text;
-                if (color) els[i].style.color = color;
-            }
-        };
-
-        setAll('sp-go-offices', officeCount);
-        setAll('sp-go-staff', Math.round(staffLevel) + " / 60");
-        setAll('sp-go-vols', Math.round(vols));
-        setAll('sp-go-vf', Math.round(vfQuality * 100) + "%");
-        setAll('sp-go-gotv', gotv ? "ACTIVE!" : "Dormant", gotv ? "var(--green-success)" : "#ccc");
-
-        if (typeof MichiganModel !== 'undefined') {
-            var pLvl = MichiganModel.getPollingAbility(state);
-            var acc = MichiganModel.getStatePredictiveAccuracy(state);
-            setAll('sp-go-polling', Math.round(pLvl * 100) + "%");
-            setAll('sp-go-confidence', Math.round(acc * 100) + "%");
-        }
+        var panel = document.getElementById('ground-ops-panel');
+        if (!panel) return;
+        var county = gameData.inCountyView && Counties.countyData[gameData.selectedCounty], ops = gameData.groundOps;
+        panel.hidden = !county || !ops;
+        if (panel.hidden) return;
+        var coverage = ops.coverage && ops.coverage[county.fips] || {};
+        var home = coverage.local || 0, spillover = coverage.spillover || 0, scale = Math.max(1, home + spillover);
+        var bank = ops.bankedTurnout && ops.bankedTurnout[county.fips] || 0;
+        var support = (county.originalV || county.v || {})[gameData.selectedParty] || 0;
+        document.getElementById('field-saturation').textContent = Math.round((coverage.reach || 0) * 100) + '%';
+        document.getElementById('field-local').style.width = (home / scale * 100) + '%';
+        document.getElementById('field-spillover').style.width = (spillover / scale * 100) + '%';
+        var localPercent = Math.round(home / scale * 100);
+        document.getElementById('field-local-label').textContent = 'Local offices ' + localPercent + '%';
+        document.getElementById('field-spillover-label').textContent = 'Neighboring offices ' + (Math.round((coverage.reach || 0) * 100) - localPercent) + '%';
+        document.getElementById('field-bank').textContent = '+' + (bank * 100).toFixed(1) + '%';
+        document.getElementById('field-volunteers').textContent = support >= 55 ? 'High' : support >= 30 ? 'Moderate' : 'Low';
     },
-    
+
     closeSpeechModal: function() {
         document.getElementById('speech-modal').classList.add('hidden');
     },
@@ -3160,6 +3257,7 @@ Object.assign(app, {
     },
     
     toggleTvAdsMode: function() {
+        this.fieldPanelOpen = false;
         window.isTvAdsMode = !window.isTvAdsMode;
         app.renderTvAdsMode();
     },
@@ -3195,6 +3293,7 @@ Object.assign(app, {
             if (surrogateContainer) surrogateContainer.style.display = 'block';
             if (tvAdsContainer) tvAdsContainer.style.display = 'none';
         }
+        this.renderFieldPanel();
     },
 
     updateTvAdIssueScores: function() {
@@ -3691,6 +3790,12 @@ Object.assign(app, {
 });
 
 document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('click', function(event) {
+        if (!app.fieldPanelOpen || event.target.closest('#ground-ops-container, #btn-ground-ops, #county-map-container path')) return;
+        app.fieldPanelOpen = false;
+        app.renderTvAdsMode();
+    }, true);
     if (app && app.initTheme) app.initTheme();
+    if (app && app.initMapModeToggle) app.initMapModeToggle();
     initGameData();
 });

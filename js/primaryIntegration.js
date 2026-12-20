@@ -101,10 +101,11 @@ var PrimaryIntegration = (function () {
     Campaign.nextWeek=async function(){
         if(advancing)return;var p=PrimaryCampaign.state();
         if(p&&p.phase==='primary'&&typeof PrimaryNative!=='undefined')return PrimaryNative.nextWeek();
-        if(!p||p.phase!=='general'){var result=oldWeek.apply(this,arguments);await PrimaryStorage.save();return result;}
+        if(!p||p.phase!=='general'){if(!(gameData.electionDay && gameData.currentDate>=gameData.electionDay)) Campaign.capturePreviousPolling();var result=oldWeek.apply(this,arguments);await PrimaryStorage.save();return result;}
         var ps=p.parties[p.playerParty];if(ps.convention&&ps.convention.pending){Utils.showToast('Complete your convention ballot or ticket selection first.');PrimaryCampaign.viewPrimary();return;}
         advancing=true;
         try{
+            if(!(gameData.electionDay && gameData.currentDate>=gameData.electionDay)) Campaign.capturePreviousPolling();
             syncPlayerFromGeneral();var target=PrimaryRules.datePlus(iso(gameData.currentDate),7);if(target>PrimaryRules.electionDay)target=PrimaryRules.electionDay;
             var step=await PrimaryCampaign.advance(target,true);if(!step.ok){Utils.showToast(step.error);return;}
             var changed=syncTickets();syncPlayerToGeneral();
@@ -136,8 +137,26 @@ var PrimaryIntegration = (function () {
     OpponentAI.executeTurn=function(party,stamina){var p=PrimaryCampaign.state();if(!p)return oldAITurn.apply(this,arguments);var ps=p.parties[party];if(!ps||!ps.nomineeId)return;var a=PrimaryCampaign.actor(ps.nomineeId),ticket=ticketFor(party);ticket.pres.funds=a.funds;var result=oldAITurn.apply(this,arguments);a.funds=Math.max(0,ticket.pres.funds);return result;};
     var oldOpponentTurn=Campaign.opponentTurn;
     Campaign.opponentTurn=function(){oldOpponentTurn.apply(this,arguments);var p=PrimaryCampaign.state();if(!p||p.phase!=='general')return;Object.keys(p.parties).filter(function(party){return !['D','R',p.playerParty].includes(party);}).forEach(function(party){var ps=p.parties[party],a=PrimaryCampaign.actor(ps.nomineeId);if(a&&!(ps.convention&&ps.convention.noNominee))OpponentAI.executeTurn(party,a.maxEnergy);});};
-    var oldRestore=SimulationState.restore;
-    SimulationState.restore=function(snapshot){var result=oldRestore.apply(this,arguments),p=PrimaryCampaign.state();if(p){var a=PrimaryCampaign.player();gameData.candidate=a.candidate;if(p.phase==='general'){Object.keys(p.parties).forEach(function(party){var t=ticketFor(party);if(t&&t.pres&&p.actors[t.pres.id])t.pres=p.actors[t.pres.id].candidate;});Electorate.invalidate();}PrimaryCampaign.rebuild();}return result;};
+    var simState = typeof SimulationState !== 'undefined' ? SimulationState : (typeof window !== 'undefined' ? window.SimulationState : null);
+    if (simState) {
+        var oldRestore = simState.restore;
+        simState.restore = function(snapshot){
+            var result = oldRestore.apply(this,arguments), p = PrimaryCampaign.state();
+            if(p){
+                var a = PrimaryCampaign.player();
+                gameData.candidate = a.candidate;
+                if(p.phase === 'general'){
+                    Object.keys(p.parties).forEach(function(party){
+                        var t = ticketFor(party);
+                        if(t && t.pres && p.actors[t.pres.id]) t.pres = p.actors[t.pres.id].candidate;
+                    });
+                    Electorate.invalidate();
+                }
+                PrimaryCampaign.rebuild();
+            }
+            return result;
+        };
+    }
     var oldFinal=Election.showFinalResults;
     Election.showFinalResults=function(){var result=oldFinal.apply(this,arguments),p=PrimaryCampaign.state();if(!p)return result;var a=PrimaryCampaign.player(),winner=this.finalAnalysis&&this.finalAnalysis.evWinner;p.electionOutcome={date:PrimaryRules.electionDay,winnerParty:winner,playerWon:winner===p.playerParty};p.ended=true;
         p.contracts.forEach(function(c){if(c.status!=='active')return;if(c.terms.offerType==='cabinet')c.status=winner===PrimaryCampaign.actor(c.fromId).party?'awaiting nomination':'condition not triggered';else if(c.terms.offerType==='vp')c.status=c.vpFulfilled?'fulfilled':'condition not triggered';else c.status='fulfilled';});
@@ -151,7 +170,7 @@ var PrimaryStorage = (function () {
     var database=null,format=1;
     function db(){if(database)return Promise.resolve(database);return new Promise(function(resolve,reject){var request=indexedDB.open('decision-2028-campaigns',1);request.onupgradeneeded=function(){request.result.createObjectStore('saves');};request.onerror=function(){reject(request.error);};request.onsuccess=function(){database=request.result;resolve(database);};});}
     async function transaction(mode,fn){var database=await db();return new Promise(function(resolve,reject){var tx=database.transaction('saves',mode),request=fn(tx.objectStore('saves')),value;request.onsuccess=function(){value=request.result;};tx.oncomplete=function(){resolve(value);};tx.onerror=function(){reject(tx.error);};tx.onabort=function(){reject(tx.error||new Error('Save operation was interrupted.'));};});}
-    function snapshot(){PrimaryIntegration.syncPlayerFromGeneral();var simulation=SimulationState.serialize();Object.keys(simulation.counties).forEach(function(id){var c=Counties.countyData[id];simulation.counties[id].reportedVotes=JSON.parse(JSON.stringify(c.reportedVotes||{}));simulation.counties[id].reportedPct=c.reportedPct||0;});return {format:'decision-2028-campaign',version:format,rulesVersion:PrimaryRules.version,savedAt:new Date().toISOString(),mode:gameData.campaignMode||'general',electorateReady:Electorate.ready,simulation:simulation,runtime:{debatesHeld:Debates.debatesHeld,scandals:Scandals.activeScandals,pendingScandals:Scandals.pendingReveals,election:{time:Election.time,demEV:Election.demEV,repEV:Election.repEV,thirdPartyEV:Election.thirdPartyEV,data2024:Election.data2024,stateCallAllocations:Election.stateCallAllocations},endorserSystem:typeof EndorserSystem!=='undefined'?EndorserSystem.endorsers:[]}};}
+    function snapshot(){PrimaryIntegration.syncPlayerFromGeneral();var simObj=typeof SimulationState !== 'undefined' ? SimulationState : (typeof window !== 'undefined' ? window.SimulationState : null);var simulation=simObj.serialize();Object.keys(simulation.counties).forEach(function(id){var c=Counties.countyData[id];if(c){simulation.counties[id].reportedVotes=Object.assign({},c.reportedVotes);simulation.counties[id].reportedPct=c.reportedPct||0;}});return {format:'decision-2028-campaign',version:format,rulesVersion:PrimaryRules.version,savedAt:new Date().toISOString(),mode:gameData.campaignMode||'general',electorateReady:Electorate.ready,simulation:simulation,runtime:{debatesHeld:Debates.debatesHeld,scandals:Scandals.activeScandals,pendingScandals:Scandals.pendingReveals,election:{time:Election.time,demEV:Election.demEV,repEV:Election.repEV,thirdPartyEV:Election.thirdPartyEV,data2024:Election.data2024,stateCallAllocations:Election.stateCallAllocations},endorserSystem:typeof EndorserSystem!=='undefined'?EndorserSystem.endorsers:[]}};}
     function metadata(slot,value){try{var key='decision2028-save-'+slot;if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key);}catch(e){/* IndexedDB remains authoritative when metadata is unavailable. */}}
     async function save(slot){slot=slot||'autosave';if(!gameData.candidate)return {ok:false,error:'Start a campaign before saving.'};
         try{var data=snapshot();await transaction('readwrite',function(store){return store.put(data,slot);});metadata(slot,{date:gameData.primary?gameData.primary.date:PrimaryIntegration.iso(gameData.currentDate),candidate:gameData.candidate.name,mode:data.mode});return {ok:true};}
@@ -171,14 +190,15 @@ var PrimaryStorage = (function () {
             // Restoring only after validation keeps corrupt imports from
             // replacing the current campaign or partially spending resources.
             Electorate.ready=!!data.electorateReady;
-            SimulationState.restore(data.simulation);gameData.historyStack=[];gameData.electionDay=new Date(2028,10,7);
+            var simObj=typeof SimulationState !== 'undefined' ? SimulationState : (typeof window !== 'undefined' ? window.SimulationState : null);
+            simObj.restore(data.simulation);gameData.historyStack=[];gameData.electionDay=new Date(2028,10,7);
             Debates.debatesHeld=(data.runtime&&data.runtime.debatesHeld)||[];if(typeof EndorserSystem!=='undefined')EndorserSystem.endorsers=(data.runtime&&data.runtime.endorserSystem)||[];
             Scandals.activeScandals=(data.runtime&&data.runtime.scandals)||[];Scandals.pendingReveals=(data.runtime&&data.runtime.pendingScandals)||[];
             if(data.runtime&&data.runtime.election)['time','demEV','repEV','thirdPartyEV','data2024','stateCallAllocations'].forEach(function(key){if(data.runtime.election[key]!==undefined)Election[key]=data.runtime.election[key];});
             if(gameData.primary){PrimaryCampaign.rebuild();if(gameData.primary.phase==='general'){gameData.candidate=PrimaryCampaign.player().candidate;Screens.goTo('game-screen');PrimaryIntegration.renderMap();if(gameData.primary.electionOutcome){Screens.goTo('election-screen');Election.showFinalResults();}}else{gameData.candidate=PrimaryCampaign.player().candidate;if(typeof PrimaryNative!=='undefined'){if(!gameData.primary.nativeCampaign)await PrimaryNative.initialize();else{Electorate.ready=true;PrimaryNative.fromPrimary();Electorate.invalidate();Electorate.recompute();await PrimaryNative.showCampaign();}}else{Electorate.ready=false;PrimaryCampaign.viewPrimary();}}}
             else{Screens.goTo('game-screen');PrimaryIntegration.renderMap();}
             return {ok:true};
-        }catch(e){Electorate.ready=rollback.electorateReady;SimulationState.restore(rollback.simulation);throw e;}
+        }catch(e){Electorate.ready=rollback.electorateReady;var simObj2=typeof SimulationState !== 'undefined' ? SimulationState : (typeof window !== 'undefined' ? window.SimulationState : null);if(simObj2)simObj2.restore(rollback.simulation);throw e;}
     }
     async function load(slot){try{var data=await transaction('readonly',function(store){return store.get(slot||'autosave');});if(!data)return {ok:false,error:'No saved campaign was found.'};return await restore(data);}catch(e){return {ok:false,error:e.message};}}
     function exportSave(){if(!gameData.candidate)return {ok:false,error:'Start a campaign first.'};try{var blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='decision-2028-'+(gameData.primary?gameData.primary.date:PrimaryIntegration.iso(gameData.currentDate))+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);return {ok:true};}catch(e){return {ok:false,error:e.message};}}

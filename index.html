@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Decision 2028 | Campaign Simulator</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=candidates-2028-3">
     <link rel="stylesheet" href="primary.css?v=shared-campaign-4">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Newsreader:opsz,wght@6..72,700;6..72,800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -262,7 +262,7 @@
     </section>
 
     <section id="primary-setup-screen" class="screen primary-shell" aria-label="Set up your primary campaign">
-        <header class="news-header"><div class="logo">DECISION <span class="red-text">2028</span></div><div id="primary-setup-progress" class="party-page-header-info"></div></header>
+        <header class="news-header"><div class="logo">DECISION <span class="red-text">2028</span></div></header>
         <div id="primary-setup-content" class="party-page-body"></div>
     </section>
 
@@ -365,7 +365,6 @@
     <section id="party-page-screen" class="screen">
         <header class="news-header">
             <div class="logo">DECISION <span class="red-text">2028</span></div>
-            <div class="party-page-header-info" id="pp-header-info"></div>
         </header>
         <div class="party-page-body" id="party-page-body">
             <!-- Dynamically populated -->
@@ -436,46 +435,54 @@
 
         <div class="game-area">
             <div id="map-container">
-                <div class="campaign-map-mode-toggle">
-                    <label for="campaign-mode-select">MAP MODE</label>
-                    <select id="campaign-mode-select" class="campaign-mode-select" onchange="app.setCampaignMapMode(this.value)">
-                        <option value="margin" selected>LEAN</option>
-                        <option value="support">SUPPORT</option>
-                        <option value="ev">EV</option>
-                        <option value="population">POPULATION</option>
-                        <option value="turnout">TURNOUT</option>
-                        <option value="mediaMarkets">MEDIA MARKETS</option>
-                        <option value="playerTurnout">PLAYER</option>
-                        <option value="opponentTurnout">OPPONENT</option>
-                        <option value="favorability">FAVORABILITY</option>
-                        <option value="grassroots">GRASSROOTS DONATIONS</option>
-                    </select>
-                    <div id="primary-party-toggle" class="hidden" style="margin-left: 8px; display: inline-flex; align-items: center; gap: 5px;">
-                        <label for="primary-party-select" style="font-size: 0.72rem; color: #aaa;">PRIMARY</label>
-                        <select id="primary-party-select" class="campaign-mode-select" onchange="app.setPrimaryFocusedParty(this.value)">
-                            <option value="D">DEMOCRATIC</option>
-                            <option value="R">REPUBLICAN</option>
-                        </select>
+                <div class="campaign-map-mode-toggle" id="campaign-map-mode-toggle">
+                    <button type="button" class="map-mode-burger-btn" id="map-mode-burger-btn" aria-label="Map modes" aria-expanded="false" aria-controls="map-mode-expandable" title="Map modes">
+                        <span class="map-mode-burger-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+                    </button>
+                    <div class="map-mode-expandable" id="map-mode-expandable" inert>
+                        <div class="map-mode-controls">
+                            <label for="campaign-mode-select">Map mode</label>
+                            <select id="campaign-mode-select" class="campaign-mode-select" onchange="app.setCampaignMapMode(this.value)">
+                                <option value="margin" selected>LEAN</option>
+                                <option value="support">SUPPORT</option>
+                                <option value="ev">EV</option>
+                                <option value="population">POPULATION</option>
+                                <option value="turnout">TURNOUT</option>
+                                <option value="mediaMarkets">MEDIA MARKETS</option>
+                                <option value="playerTurnout">PLAYER</option>
+                                <option value="opponentTurnout">OPPONENT</option>
+                                <option value="favorability">FAVORABILITY</option>
+                                <option value="grassroots">GRASSROOTS DONATIONS</option>
+                            </select>
+                            <div id="favorability-candidate-toggle" class="hidden" style="margin-left: 8px; display: inline-flex; align-items: center; gap: 5px;">
+                                <label for="favorability-cand-select" style="font-size: 0.72rem; color: #aaa;">CANDIDATE</label>
+                                <select id="favorability-cand-select" class="campaign-mode-select" onchange="app.setFavorabilityCandidate(this.value)">
+                                </select>
+                            </div>
+                            <div id="support-candidate-toggle" class="hidden" style="margin-left: 8px; display: inline-flex; align-items: center; gap: 5px;">
+                                <label for="support-cand-select" style="font-size: 0.72rem; color: #aaa;">CANDIDATE</label>
+                                <select id="support-cand-select" class="campaign-mode-select" onchange="app.setSupportCandidate(this.value)">
+                                </select>
+                            </div>
+                            <div id="grassroots-candidate-toggle" class="hidden" style="margin-left: 8px; display: inline-flex; align-items: center; gap: 5px;">
+                                <label for="grassroots-cand-select" style="font-size: 0.72rem; color: #aaa;">VIEW</label>
+                                <select id="grassroots-cand-select" class="campaign-mode-select" onchange="app.setGrassrootsCandidate(this.value)">
+                                    <option value="player" selected>PLAYER</option>
+                                    <option value="D">DEMOCRAT</option>
+                                    <option value="R">REPUBLICAN</option>
+                                    <option value="G">GREEN</option>
+                                    <option value="L">LIBERTARIAN</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
-                    <div id="favorability-candidate-toggle" class="hidden" style="margin-left: 8px; display: inline-flex; align-items: center; gap: 5px;">
-                        <label for="favorability-cand-select" style="font-size: 0.72rem; color: #aaa;">CANDIDATE</label>
-                        <select id="favorability-cand-select" class="campaign-mode-select" onchange="app.setFavorabilityCandidate(this.value)">
-                        </select>
-                    </div>
-                    <div id="support-candidate-toggle" class="hidden" style="margin-left: 8px; display: inline-flex; align-items: center; gap: 5px;">
-                        <label for="support-cand-select" style="font-size: 0.72rem; color: #aaa;">CANDIDATE</label>
-                        <select id="support-cand-select" class="campaign-mode-select" onchange="app.setSupportCandidate(this.value)">
-                        </select>
-                    </div>
-                    <div id="grassroots-candidate-toggle" class="hidden" style="margin-left: 8px; display: inline-flex; align-items: center; gap: 5px;">
-                        <label for="grassroots-cand-select" style="font-size: 0.72rem; color: #aaa;">VIEW</label>
-                        <select id="grassroots-cand-select" class="campaign-mode-select" onchange="app.setGrassrootsCandidate(this.value)">
-                            <option value="player" selected>PLAYER</option>
-                            <option value="D">DEMOCRAT</option>
-                            <option value="R">REPUBLICAN</option>
-                            <option value="G">GREEN</option>
-                            <option value="L">LIBERTARIAN</option>
-                        </select>
+                    <div id="primary-party-toggle" class="hidden" role="group" aria-label="Primary parties">
+                        <button type="button" class="primary-party-btn active" id="primary-party-btn-D" onclick="app.setPrimaryFocusedParty('D')" title="Democratic Primary">
+                            <img src="images/party-dem.png" alt="Democratic Party">
+                        </button>
+                        <button type="button" class="primary-party-btn" id="primary-party-btn-R" onclick="app.setPrimaryFocusedParty('R')" title="Republican Primary">
+                            <img src="images/party-rep.png" alt="Republican Party">
+                        </button>
                     </div>
                 </div>
                 <div id="us-map-wrapper"></div>
@@ -501,12 +508,12 @@
                     <div id="poll-vis" class="poll-vis">
                         <!-- Dynamically populated: ranked candidate list with per-turn polling deltas -->
                     </div>
+                    <div id="primary-early-vote" hidden></div>
                     <div class="action-menu">
                         <h4>CAMPAIGN STRATEGY</h4>
                         <div class="action-grid">
                             <button class="act-btn" onclick="app.handleAction('fundraise')"><span><i class="fa-solid fa-sack-dollar"></i></span><span>FUNDRAISE</span></button>
                             <!-- State-level rally removed as per requirements -->
-                            <button class="act-btn" onclick="app.handleAction('field')"><span><i class="fa-solid fa-people-group"></i></span><span>FIELD OPS</span></button>
                             <button class="act-btn" onclick="app.handleAction('digital')"><span><i class="fa-solid fa-laptop"></i></span><span>DIGITAL</span></button>
                             <button class="act-btn" onclick="app.openStateBio()"><span><i class="fa-solid fa-book-open"></i></span><span>INTEL</span></button>
                             <button class="act-btn" onclick="app.openCountyView()"><span><i class="fa-solid fa-map"></i></span><span>BREAKDOWN</span></button>
@@ -545,34 +552,18 @@
                         </div>
                     </div>
                     
-                    <div class="issues-list"><h4>TOP ISSUES</h4><div id="sp-issues-list"></div></div>
-                    
-                    <div id="ground-ops-panel" style="margin-top: 15px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 6px;">
-                        <h4><i class="fa-solid fa-map-location-dot"></i> GROUND OPS</h4>
-                        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; color: #ccc;">
-                            <div style="display: flex; justify-content: space-between;">
-                                <span>Field Offices:</span><strong id="sp-go-offices" style="color:#fff;">0</strong>
-                            </div>
-                            <div style="display: flex; justify-content: space-between;">
-                                <span>Staff Level:</span><strong id="sp-go-staff" style="color:#fff;">0 / 60</strong>
-                            </div>
-                            <div style="display: flex; justify-content: space-between;">
-                                <span>Volunteer Pool:</span><strong id="sp-go-vols" style="color:#fff;">0</strong>
-                            </div>
-                            <div style="display: flex; justify-content: space-between;">
-                                <span>Voter File Quality:</span><strong id="sp-go-vf" style="color:#fff;">20%</strong>
-                            </div>
-                            <div style="display: flex; justify-content: space-between;">
-                                <span>GOTV Status:</span><strong id="sp-go-gotv" style="color:#fff;">Dormant</strong>
-                            </div>
-                            <div style="display: flex; justify-content: space-between;">
-                                <span>Polling Intel:</span><strong id="sp-go-polling" style="color:#c084fc;">20%</strong>
-                            </div>
-                            <div style="display: flex; justify-content: space-between;">
-                                <span>Model Confidence:</span><strong id="sp-go-confidence" style="color:#34d399;">45%</strong>
-                            </div>
+                    <section class="issues-list" aria-labelledby="additional-information-title">
+                        <h4 id="additional-information-title">ADDITIONAL INFORMATION</h4>
+                        <div id="sp-issues-list"></div>
+                        <div id="ground-ops-panel" hidden>
+                            <h4>County Ground Ops</h4>
+                            <div class="field-stat"><span>Turf saturation</span><strong id="field-saturation"></strong></div>
+                            <div class="field-turf-bar" aria-hidden="true"><span id="field-local"></span><span id="field-spillover"></span></div>
+                            <div class="field-key"><span id="field-local-label">Local offices</span><span id="field-spillover-label">Neighboring offices</span></div>
+                            <div class="field-stat"><span>Banked turnout bonus</span><strong id="field-bank"></strong></div>
+                            <div class="field-stat"><span>Volunteer pool</span><strong id="field-volunteers"></strong></div>
                         </div>
-                    </div>
+                    </section>
                 </div>
                 <div id="empty-msg">
                     <div class="empty-icon"><i class="fa-solid fa-person-booth"></i></div>
@@ -602,7 +593,6 @@
                     <button class="time-btn active" id="btn-1x" onclick="app.election.setSpeed(1)">1×</button>
                     <button class="time-btn" id="btn-2x" onclick="app.election.setSpeed(2)">2×</button>
                     <button class="time-btn" id="btn-5x" onclick="app.election.setSpeed(5)">5×</button>
-                    <button class="time-btn" id="btn-10x" onclick="app.election.setSpeed(10)">10×</button>
                     <button class="time-btn" id="btn-skip" onclick="app.election.skipToEnd()">⏭️</button>
                 </div>
             </div>
@@ -782,67 +772,7 @@
         </div>
     </div>
 
-    <div id="ground-ops-modal" class="hidden">
-        <div class="modal-box speech-modal-box">
-            <div class="modal-header">
-                <h2>GROUND OPERATIONS</h2>
-                <button class="modal-close-btn" onclick="app.closeFieldModal()">×</button>
-            </div>
-            <div id="ground-ops-content" style="display: flex; flex-direction: column; gap: 15px;">
-                <p style="color: #ccc;">Build permanent infrastructure to multiply turnout on Election Day.</p>
-                
-                <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <strong><i class="fa-solid fa-store"></i> Open Field Office</strong><br>
-                        <small style="color:#aaa;">Cost: $1.8M | Energy: 1. Generates volunteers & passive turnout.</small>
-                    </div>
-                    <button class="queue-ad-btn" style="width: auto; padding: 8px 15px;" onclick="app.runGroundOp('office')">OPEN</button>
-                </div>
-                
-                <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
-                    <div style="flex: 1;">
-                        <strong><i class="fa-solid fa-user-tie"></i> Hire Field Staff</strong><br>
-                        <small style="color:#aaa;">Cost: $0.9M - $2.7M. Multiplies all other ground actions.</small>
-                        <select id="go-staff-intensity" class="intensity-dropdown" style="margin-top: 5px; width: 100%;">
-                            <option value="1">Intensity 1 ($0.9M, +10 Staff)</option>
-                            <option value="2">Intensity 2 ($1.8M, +18 Staff)</option>
-                            <option value="3">Intensity 3 ($2.7M, +24 Staff)</option>
-                        </select>
-                    </div>
-                    <button class="queue-ad-btn" style="width: auto; padding: 8px 15px; margin-left: 10px;" onclick="app.runGroundOp('staff')">HIRE</button>
-                </div>
-
-                <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
-                    <div style="flex: 1;">
-                        <strong><i class="fa-solid fa-person-walking"></i> Deploy Canvassers</strong><br>
-                        <small style="color:#aaa;">Cost: $0.6M - $1.8M | Energy: 1. Requires 1 Office & 10 Staff.</small>
-                        <select id="go-canvass-intensity" class="intensity-dropdown" style="margin-top: 5px; width: 100%;">
-                            <option value="1">Light ($0.6M)</option>
-                            <option value="2">Medium ($1.2M)</option>
-                            <option value="3">Heavy ($1.8M)</option>
-                        </select>
-                    </div>
-                    <button class="queue-ad-btn" style="width: auto; padding: 8px 15px; margin-left: 10px;" onclick="app.runGroundOp('canvass')">DEPLOY</button>
-                </div>
-
-                <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <strong><i class="fa-solid fa-database"></i> Invest in Voter File</strong><br>
-                        <small style="color:#aaa;">Cost: $1.2M. Max 2 times per state. Boosts targeting efficiency.</small>
-                    </div>
-                    <button class="queue-ad-btn" style="width: auto; padding: 8px 15px;" onclick="app.runGroundOp('voterfile')">INVEST</button>
-                </div>
-
-                <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid var(--rep-red);">
-                    <div>
-                        <strong><i class="fa-solid fa-truck-fast"></i> Activate GOTV Push</strong><br>
-                        <small style="color:#aaa;">Cost: ~$2.5M | Energy: 2. Weeks 14-17 Only. Final turnout lift!</small>
-                    </div>
-                    <button class="queue-ad-btn" style="width: auto; padding: 8px 15px;" onclick="app.runGroundOp('gotv')">ACTIVATE</button>
-                </div>
-            </div>
-        </div>
-    </div>
+    
 
     <div id="digital-planner-modal" class="hidden">
         <div class="modal-box speech-modal-box">
@@ -1059,73 +989,7 @@
     </div>
     
     <!-- Ground Ops Modal -->
-    <div id="ground-ops-modal" class="hidden">
-        <div class="modal-box ground-ops-box">
-            <div class="modal-header">
-                <h2>GROUND OPERATIONS</h2>
-                <button class="modal-close-btn" onclick="app.closeFieldModal()">×</button>
-            </div>
-            <div id="ground-ops-content">
-                <div class="go-stats-grid">
-                    <div class="go-stat"><label>OFFICES</label><span id="sp-go-offices">0</span></div>
-                    <div class="go-stat"><label>STAFF</label><span id="sp-go-staff">0 / 60</span></div>
-                    <div class="go-stat"><label>VOLUNTEERS</label><span id="sp-go-vols">0</span></div>
-                    <div class="go-stat"><label>DATA QUALITY</label><span id="sp-go-vf">0%</span></div>
-                    <div class="go-stat"><label>POLLING INTEL</label><span id="sp-go-polling">20%</span></div>
-                    <div class="go-stat"><label>PREDICTION CONFIDENCE</label><span id="sp-go-confidence">45%</span></div>
-                    <div class="go-stat"><label>GOTV STATUS</label><span id="sp-go-gotv">Dormant</span></div>
-                </div>
-                
-                <div class="go-actions-grid">
-                    <div class="go-action-card">
-                        <h4>Open Field Office</h4>
-                        <p>Costs $0.5M, 1 Energy. Generates volunteers over time.</p>
-                        <button onclick="app.runGroundOp('office')">OPEN OFFICE</button>
-                    </div>
-                    
-                    <div class="go-action-card">
-                        <h4>Hire Field Staff</h4>
-                        <p>Costs $0.2M per intensity, 1 Energy. Boosts volunteer efficiency.</p>
-                        <select id="go-staff-intensity" class="intensity-dropdown">
-                            <option value="1">Light ($0.2M)</option>
-                            <option value="2">Medium ($0.4M)</option>
-                            <option value="3">Heavy ($0.6M)</option>
-                        </select>
-                        <button onclick="app.runGroundOp('staff')">HIRE STAFF</button>
-                    </div>
-                    
-                    <div class="go-action-card">
-                        <h4>Deploy Canvassers</h4>
-                        <p>Costs $0.5M per intensity, 2 Energy. Consumes volunteers to persuade voters.</p>
-                        <select id="go-canvass-intensity" class="intensity-dropdown">
-                            <option value="1">Light ($0.5M)</option>
-                            <option value="2">Medium ($1.0M)</option>
-                            <option value="3">Heavy ($1.5M)</option>
-                        </select>
-                        <button onclick="app.runGroundOp('canvass')">DEPLOY CANVASSERS</button>
-                    </div>
-                    
-                    <div class="go-action-card">
-                        <h4>Invest in Voter File</h4>
-                        <p>Costs $1.5M, 1 Energy. Improves targeting and GOTV efficiency.</p>
-                        <button onclick="app.runGroundOp('voterfile')">UPGRADE DATA</button>
-                    </div>
-
-                    <div class="go-action-card">
-                        <h4>Commission Internal Poll</h4>
-                        <p>Costs $0.8M, 1 Energy. Sharpens county predictive modeling and attitudes.</p>
-                        <button onclick="app.runGroundOp('polling')">POLL INTEL</button>
-                    </div>
-                    
-                    <div class="go-action-card">
-                        <h4>Activate GOTV</h4>
-                        <p>Costs $2.0M, 2 Energy. Turns out your base voters on election day.</p>
-                        <button onclick="app.runGroundOp('gotv')">ACTIVATE GOTV</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    
     
     <!-- Policy Platform Modal -->
     <div id="policy-modal" class="hidden">
@@ -1153,11 +1017,11 @@
     </div>
     
     <!-- Polling History Modal -->
-    <div id="polls-history-modal" class="modal hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div id="polls-history-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="polls-history-title" onclick="if(event.target===this)Polling.closePollsModal()">
         <div class="modal-box" style="max-width: 680px; width: 95%;">
             <div class="modal-header">
                 <h2 id="polls-history-title">POLLING HISTORY</h2>
-                <button class="modal-close-btn" onclick="document.getElementById('polls-history-modal').classList.add('hidden')">&times;</button>
+                <button class="modal-close-btn" type="button" aria-label="Close polling history" onclick="Polling.closePollsModal()">&times;</button>
             </div>
             <div id="polls-history-content" style="display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow-y: auto; padding-right: 4px;">
                 <!-- Filled dynamically by JS -->
@@ -1171,7 +1035,7 @@
 <script src="js/countyEconomicData.js?v=shared-campaign-6"></script>
 <script src="js/countyFactionsData.js?v=shared-campaign-6"></script>
 <script src="js/factions.js?v=shared-campaign-6"></script>
-<script src="js/candidates.js?v=shared-campaign-6"></script>
+<script src="js/candidates.js?v=candidates-2028-3"></script>
 <script src="js/issues.js?v=shared-campaign-6"></script>
 <script src="js/issueCatalog.js?v=shared-campaign-6"></script>
 <script src="js/policies.js?v=shared-campaign-6"></script>
@@ -1179,9 +1043,30 @@
 <script src="js/states.js?v=shared-campaign-6"></script>
 <script src="js/mediaMarkets.js?v=shared-campaign-6"></script>
 <script src="js/turnout.js?v=shared-campaign-6"></script>
-<script src="js/counties.js?v=shared-campaign-6"></script>
-<script src="js/michiganModel.js?v=shared-campaign-6"></script>
+<script src="js/counties.js?v=candidates-2028-3"></script>
+<script src="js/michiganModel.js?v=candidates-2028-3"></script>
 <script src="js/persuasion.js?v=shared-campaign-6"></script>
+<template id="county-field-template">
+    <header><h3>Field offices</h3><span class="field-count"></span></header>
+    <div class="field-locations"></div>
+    <details class="field-open">
+        <summary>+ Open Field Office</summary>
+        <label>Office tier <select class="intensity-dropdown" id="field-tier"></select></label>
+        <p class="field-quote" aria-live="polite"></p>
+        <button type="button" data-op="office">Open office</button>
+    </details>
+    <fieldset class="field-directives">
+        <legend>Tactical focus</legend>
+        <label><input type="radio" name="field-focus" value="balanced"> Balanced</label>
+        <label><input type="radio" name="field-focus" value="registration"> Voter Registration Drive</label>
+        <label><input type="radio" name="field-focus" value="persuasion"> Persuasion / Swing Outreach</label>
+        <label><input type="radio" name="field-focus" value="gotv"> GOTV / Ballot Cure</label>
+        <small class="field-availability"></small>
+    </fieldset>
+    <label class="field-surge"><input type="checkbox" role="switch" id="field-surge"> Paid Canvasser Surge</label>
+    <small class="field-surge-note">+65% upkeep and +1,800 weekly contacts per office. Available in the final six weeks.</small>
+</template>
+<script src="js/countyBorders.js"></script>
 <script src="js/groundOps.js?v=shared-campaign-6"></script>
 <script src="js/digitalAds.js?v=shared-campaign-6"></script>
 <script src="js/ai.js?v=shared-campaign-6"></script>
@@ -1192,19 +1077,19 @@
 <script src="js/endorsements.js?v=shared-campaign-6"></script>
 <script src="js/endorsers.js?v=shared-campaign-6"></script>
 <script src="js/pollstersData.js?v=shared-campaign-6"></script>
-<script src="js/polling.js?v=shared-campaign-6"></script>
-<script src="js/utils.js?v=shared-campaign-6"></script>
+<script src="js/polling.js?v=poll-explorer-2"></script>
+<script src="js/utils.js?v=poll-explorer-2"></script>
 <script src="js/spatial.js?v=shared-campaign-6"></script>
 <script src="js/backtesting.js?v=shared-campaign-6"></script>
 <script src="js/screens.js?v=shared-campaign-6"></script>
 <script src="js/adsUI.js?v=shared-campaign-6"></script>
 <script src="js/favorability.js?v=shared-campaign-6"></script>
-<script src="js/campaign.js?v=shared-campaign-6"></script>
-<script src="js/election.js?v=shared-campaign-6"></script>
-<script src="js/main.js?v=shared-campaign-6"></script>
+<script src="js/campaign.js?v=poll-explorer-2"></script>
+<script src="js/election.js?v=candidates-2028-3"></script>
+<script src="js/main.js?v=candidates-2028-3"></script>
 <script src="js/electorate.js?v=shared-campaign-6"></script>
 <script src="js/candidateEraEffects.js?v=shared-campaign-6"></script>
-<script src="js/groupPolling.js?v=shared-campaign-6"></script>
+<script src="js/groupPolling.js?v=candidates-2028-3"></script>
 <script src="js/campaignAdsEngine.js?v=shared-campaign-6"></script>
 <script src="js/adEngine.js?v=shared-campaign-6"></script>
 <script src="js/overhaulIntegration.js?v=shared-campaign-6"></script>
@@ -1214,8 +1099,9 @@
 <script src="js/primaryRules.js?v=shared-campaign-6"></script>
 <script src="js/primaryCampaign.js?v=shared-campaign-6"></script>
 <script src="js/primaryNegotiations.js?v=shared-campaign-6"></script>
-<script src="js/primaryIntegration.js?v=shared-campaign-6"></script>
+<script src="js/primaryIntegration.js?v=poll-explorer-2"></script>
 <script src="js/primaryUI.js?v=shared-campaign-6"></script>
-<script src="js/primaryNative.js?v=shared-campaign-6"></script>
+<script src="js/primaryNative.js?v=candidates-2028-3"></script>
+<script src="js/tutorial.js?v=shared-campaign-6"></script>
 </body>
 </html>

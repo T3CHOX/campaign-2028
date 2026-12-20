@@ -108,7 +108,1065 @@ function getInactiveVoterTurnoutBoost(county) {
     return inactiveRatio * BASELINE_INACTIVE_VOTER_BOOST;
 }
 
+var EXIT_POLL_COHORTS_2026 = {
+    "all": {
+        "id": "all",
+        "name": "All Voters",
+        "shareOfElectorate": 100,
+        "dem": 56.1,
+        "rep": 42.4,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 19,
+                "rep": 79
+            },
+            {
+                "name": "The economy",
+                "share": 39,
+                "dem": 53,
+                "rep": 45
+            },
+            {
+                "name": "Foreign policy",
+                "share": 4,
+                "dem": 48,
+                "rep": 49
+            },
+            {
+                "name": "Healthcare",
+                "share": 8,
+                "dem": 67,
+                "rep": 30
+            },
+            {
+                "name": "Immigration",
+                "share": 13,
+                "dem": 10,
+                "rep": 89
+            },
+            {
+                "name": "The state of democracy",
+                "share": 33,
+                "dem": 80,
+                "rep": 19
+            }
+        ],
+        "tariffs": {
+            "helped": 21,
+            "hurt": 66,
+            "noDiff": 12
+        },
+        "iranWar": {
+            "right": 36,
+            "wrong": 64
+        },
+        "dataCenters": {
+            "favor": 23,
+            "oppose": 76
+        },
+        "abortion": {
+            "legalAll": 28,
+            "legalMost": 37,
+            "illegalMost": 26,
+            "illegalAll": 9,
+            "legal": 64,
+            "illegal": 35
+        },
+        "checks": {
+            "tooMuch": 9,
+            "notEnough": 72,
+            "rightAmount": 19
+        },
+        "maha": {
+            "support": 29,
+            "oppose": 40,
+            "unsure": 31
+        },
+        "fedHealthcare": {
+            "biggerRole": 61,
+            "smallerRole": 21,
+            "sameRole": 18
+        }
+    },
+    "white": {
+        "id": "white",
+        "name": "White Voters",
+        "shareOfElectorate": 73,
+        "dem": 50.1,
+        "rep": 48.4,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 8,
+                "rep": 91
+            },
+            {
+                "name": "The economy",
+                "share": 36,
+                "dem": 43,
+                "rep": 55
+            },
+            {
+                "name": "Foreign policy",
+                "share": 4,
+                "dem": 45,
+                "rep": 52
+            },
+            {
+                "name": "Healthcare",
+                "share": 8,
+                "dem": 61,
+                "rep": 37
+            },
+            {
+                "name": "Immigration",
+                "share": 15,
+                "dem": 5,
+                "rep": 95
+            },
+            {
+                "name": "The state of democracy",
+                "share": 35,
+                "dem": 77,
+                "rep": 22
+            }
+        ],
+        "tariffs": {
+            "helped": 24,
+            "hurt": 62,
+            "noDiff": 13
+        },
+        "iranWar": {
+            "right": 40,
+            "wrong": 59
+        },
+        "dataCenters": {
+            "favor": 24,
+            "oppose": 76
+        },
+        "abortion": {
+            "legalAll": 26,
+            "legalMost": 36,
+            "illegalMost": 28,
+            "illegalAll": 10,
+            "legal": 62,
+            "illegal": 38
+        },
+        "checks": {
+            "tooMuch": 9,
+            "notEnough": 68,
+            "rightAmount": 22
+        },
+        "maha": {
+            "support": 32,
+            "oppose": 40,
+            "unsure": 29
+        },
+        "fedHealthcare": {
+            "biggerRole": 57,
+            "smallerRole": 23,
+            "sameRole": 19
+        }
+    },
+    "black": {
+        "id": "black",
+        "name": "Black Voters",
+        "shareOfElectorate": 9,
+        "dem": 90.6,
+        "rep": 8.4,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 4,
+                "dem": 79,
+                "rep": 19
+            },
+            {
+                "name": "The economy",
+                "share": 51,
+                "dem": 91,
+                "rep": 8
+            },
+            {
+                "name": "Foreign policy",
+                "share": 1,
+                "dem": 76,
+                "rep": 21
+            },
+            {
+                "name": "Healthcare",
+                "share": 11,
+                "dem": 92,
+                "rep": 6
+            },
+            {
+                "name": "Immigration",
+                "share": 4,
+                "dem": 56,
+                "rep": 42
+            },
+            {
+                "name": "The state of democracy",
+                "share": 29,
+                "dem": 96,
+                "rep": 4
+            }
+        ],
+        "tariffs": {
+            "helped": 6,
+            "hurt": 86,
+            "noDiff": 7
+        },
+        "iranWar": {
+            "right": 12,
+            "wrong": 88
+        },
+        "dataCenters": {
+            "favor": 19,
+            "oppose": 81
+        },
+        "abortion": {
+            "legalAll": 38,
+            "legalMost": 41,
+            "illegalMost": 14,
+            "illegalAll": 6,
+            "legal": 80,
+            "illegal": 20
+        },
+        "checks": {
+            "tooMuch": 5,
+            "notEnough": 89,
+            "rightAmount": 5
+        },
+        "maha": {
+            "support": 14,
+            "oppose": 44,
+            "unsure": 41
+        },
+        "fedHealthcare": {
+            "biggerRole": 80,
+            "smallerRole": 9,
+            "sameRole": 10
+        }
+    },
+    "hispanic": {
+        "id": "hispanic",
+        "name": "Hispanic Voters",
+        "shareOfElectorate": 10,
+        "dem": 64.6,
+        "rep": 33.0,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 27,
+                "rep": 71
+            },
+            {
+                "name": "The economy",
+                "share": 45,
+                "dem": 64,
+                "rep": 34
+            },
+            {
+                "name": "Foreign policy",
+                "share": 3,
+                "dem": 54,
+                "rep": 42
+            },
+            {
+                "name": "Healthcare",
+                "share": 8,
+                "dem": 77,
+                "rep": 20
+            },
+            {
+                "name": "Immigration",
+                "share": 15,
+                "dem": 39,
+                "rep": 60
+            },
+            {
+                "name": "The state of democracy",
+                "share": 26,
+                "dem": 84,
+                "rep": 15
+            }
+        ],
+        "tariffs": {
+            "helped": 15,
+            "hurt": 73,
+            "noDiff": 11
+        },
+        "iranWar": {
+            "right": 28,
+            "wrong": 71
+        },
+        "dataCenters": {
+            "favor": 23,
+            "oppose": 77
+        },
+        "abortion": {
+            "legalAll": 32,
+            "legalMost": 36,
+            "illegalMost": 22,
+            "illegalAll": 10,
+            "legal": 68,
+            "illegal": 32
+        },
+        "checks": {
+            "tooMuch": 7,
+            "notEnough": 80,
+            "rightAmount": 13
+        },
+        "maha": {
+            "support": 25,
+            "oppose": 39,
+            "unsure": 37
+        },
+        "fedHealthcare": {
+            "biggerRole": 70,
+            "smallerRole": 16,
+            "sameRole": 14
+        }
+    },
+    "men": {
+        "id": "men",
+        "name": "Men Voters",
+        "shareOfElectorate": 47,
+        "dem": 51.0,
+        "rep": 47.0,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 11,
+                "rep": 87
+            },
+            {
+                "name": "The economy",
+                "share": 38,
+                "dem": 49,
+                "rep": 49
+            },
+            {
+                "name": "Foreign policy",
+                "share": 5,
+                "dem": 47,
+                "rep": 50
+            },
+            {
+                "name": "Healthcare",
+                "share": 6,
+                "dem": 64,
+                "rep": 33
+            },
+            {
+                "name": "Immigration",
+                "share": 15,
+                "dem": 5,
+                "rep": 93
+            },
+            {
+                "name": "The state of democracy",
+                "share": 32,
+                "dem": 77,
+                "rep": 22
+            }
+        ],
+        "tariffs": {
+            "helped": 25,
+            "hurt": 62,
+            "noDiff": 13
+        },
+        "iranWar": {
+            "right": 40,
+            "wrong": 60
+        },
+        "dataCenters": {
+            "favor": 30,
+            "oppose": 69
+        },
+        "abortion": {
+            "legalAll": 22,
+            "legalMost": 38,
+            "illegalMost": 31,
+            "illegalAll": 10,
+            "legal": 60,
+            "illegal": 40
+        },
+        "checks": {
+            "tooMuch": 11,
+            "notEnough": 68,
+            "rightAmount": 21
+        },
+        "maha": {
+            "support": 31,
+            "oppose": 41,
+            "unsure": 28
+        },
+        "fedHealthcare": {
+            "biggerRole": 56,
+            "smallerRole": 26,
+            "sameRole": 18
+        }
+    },
+    "women": {
+        "id": "women",
+        "name": "Women Voters",
+        "shareOfElectorate": 53,
+        "dem": 60.0,
+        "rep": 39.0,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 26,
+                "rep": 73
+            },
+            {
+                "name": "The economy",
+                "share": 40,
+                "dem": 56,
+                "rep": 42
+            },
+            {
+                "name": "Foreign policy",
+                "share": 3,
+                "dem": 51,
+                "rep": 47
+            },
+            {
+                "name": "Healthcare",
+                "share": 9,
+                "dem": 69,
+                "rep": 29
+            },
+            {
+                "name": "Immigration",
+                "share": 12,
+                "dem": 15,
+                "rep": 84
+            },
+            {
+                "name": "The state of democracy",
+                "share": 34,
+                "dem": 81,
+                "rep": 18
+            }
+        ],
+        "tariffs": {
+            "helped": 18,
+            "hurt": 69,
+            "noDiff": 12
+        },
+        "iranWar": {
+            "right": 32,
+            "wrong": 67
+        },
+        "dataCenters": {
+            "favor": 17,
+            "oppose": 82
+        },
+        "abortion": {
+            "legalAll": 33,
+            "legalMost": 36,
+            "illegalMost": 23,
+            "illegalAll": 9,
+            "legal": 68,
+            "illegal": 31
+        },
+        "checks": {
+            "tooMuch": 7,
+            "notEnough": 75,
+            "rightAmount": 17
+        },
+        "maha": {
+            "support": 27,
+            "oppose": 39,
+            "unsure": 34
+        },
+        "fedHealthcare": {
+            "biggerRole": 66,
+            "smallerRole": 16,
+            "sameRole": 18
+        }
+    },
+    "whitewcollege": {
+        "id": "whitewcollege",
+        "name": "White w/College Voters",
+        "shareOfElectorate": 35,
+        "dem": 61.0,
+        "rep": 37.5,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 2,
+                "dem": 8,
+                "rep": 90
+            },
+            {
+                "name": "The economy",
+                "share": 33,
+                "dem": 51,
+                "rep": 47
+            },
+            {
+                "name": "Foreign policy",
+                "share": 5,
+                "dem": 51,
+                "rep": 46
+            },
+            {
+                "name": "Healthcare",
+                "share": 8,
+                "dem": 72,
+                "rep": 27
+            },
+            {
+                "name": "Immigration",
+                "share": 11,
+                "dem": 8,
+                "rep": 91
+            },
+            {
+                "name": "The state of democracy",
+                "share": 41,
+                "dem": 85,
+                "rep": 14
+            }
+        ],
+        "tariffs": {
+            "helped": 17,
+            "hurt": 72,
+            "noDiff": 10
+        },
+        "iranWar": {
+            "right": 30,
+            "wrong": 70
+        },
+        "dataCenters": {
+            "favor": 23,
+            "oppose": 77
+        },
+        "abortion": {
+            "legalAll": 30,
+            "legalMost": 40,
+            "illegalMost": 22,
+            "illegalAll": 7,
+            "legal": 70,
+            "illegal": 30
+        },
+        "checks": {
+            "tooMuch": 6,
+            "notEnough": 74,
+            "rightAmount": 19
+        },
+        "maha": {
+            "support": 24,
+            "oppose": 51,
+            "unsure": 25
+        },
+        "fedHealthcare": {
+            "biggerRole": 63,
+            "smallerRole": 21,
+            "sameRole": 16
+        }
+    },
+    "whitenocollege": {
+        "id": "whitenocollege",
+        "name": "White no College Voters",
+        "shareOfElectorate": 37,
+        "dem": 39.6,
+        "rep": 58.4,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 8,
+                "rep": 91
+            },
+            {
+                "name": "The economy",
+                "share": 39,
+                "dem": 37,
+                "rep": 61
+            },
+            {
+                "name": "Foreign policy",
+                "share": 3,
+                "dem": 36,
+                "rep": 61
+            },
+            {
+                "name": "Healthcare",
+                "share": 7,
+                "dem": 51,
+                "rep": 46
+            },
+            {
+                "name": "Immigration",
+                "share": 18,
+                "dem": 3,
+                "rep": 96
+            },
+            {
+                "name": "The state of democracy",
+                "share": 29,
+                "dem": 67,
+                "rep": 32
+            }
+        ],
+        "tariffs": {
+            "helped": 30,
+            "hurt": 53,
+            "noDiff": 16
+        },
+        "iranWar": {
+            "right": 50,
+            "wrong": 50
+        },
+        "dataCenters": {
+            "favor": 25,
+            "oppose": 75
+        },
+        "abortion": {
+            "legalAll": 21,
+            "legalMost": 32,
+            "illegalMost": 34,
+            "illegalAll": 12,
+            "legal": 54,
+            "illegal": 46
+        },
+        "checks": {
+            "tooMuch": 12,
+            "notEnough": 63,
+            "rightAmount": 25
+        },
+        "maha": {
+            "support": 39,
+            "oppose": 29,
+            "unsure": 32
+        },
+        "fedHealthcare": {
+            "biggerRole": 53,
+            "smallerRole": 25,
+            "sameRole": 22
+        }
+    },
+    "electionday": {
+        "id": "electionday",
+        "name": "Election Day Voters",
+        "shareOfElectorate": 55,
+        "dem": 44.9,
+        "rep": 52.6,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 18,
+                "rep": 81
+            },
+            {
+                "name": "The economy",
+                "share": 42,
+                "dem": 44,
+                "rep": 54
+            },
+            {
+                "name": "Foreign policy",
+                "share": 4,
+                "dem": 40,
+                "rep": 56
+            },
+            {
+                "name": "Healthcare",
+                "share": 8,
+                "dem": 57,
+                "rep": 40
+            },
+            {
+                "name": "Immigration",
+                "share": 16,
+                "dem": 7,
+                "rep": 92
+            },
+            {
+                "name": "The state of democracy",
+                "share": 27,
+                "dem": 70,
+                "rep": 28
+            }
+        ],
+        "tariffs": {
+            "helped": 26,
+            "hurt": 58,
+            "noDiff": 15
+        },
+        "iranWar": {
+            "right": 43,
+            "wrong": 56
+        },
+        "dataCenters": {
+            "favor": 24,
+            "oppose": 75
+        },
+        "abortion": {
+            "legalAll": 22,
+            "legalMost": 34,
+            "illegalMost": 32,
+            "illegalAll": 11,
+            "legal": 56,
+            "illegal": 43
+        },
+        "checks": {
+            "tooMuch": 10,
+            "notEnough": 66,
+            "rightAmount": 24
+        },
+        "maha": {
+            "support": 34,
+            "oppose": 33,
+            "unsure": 33
+        },
+        "fedHealthcare": {
+            "biggerRole": 54,
+            "smallerRole": 25,
+            "sameRole": 20
+        }
+    },
+    "early": {
+        "id": "early",
+        "name": "Early Voters",
+        "shareOfElectorate": 45,
+        "dem": 64.1,
+        "rep": 34.9,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 21,
+                "rep": 78
+            },
+            {
+                "name": "The economy",
+                "share": 36,
+                "dem": 61,
+                "rep": 38
+            },
+            {
+                "name": "Foreign policy",
+                "share": 4,
+                "dem": 55,
+                "rep": 43
+            },
+            {
+                "name": "Healthcare",
+                "share": 8,
+                "dem": 74,
+                "rep": 23
+            },
+            {
+                "name": "Immigration",
+                "share": 12,
+                "dem": 13,
+                "rep": 86
+            },
+            {
+                "name": "The state of democracy",
+                "share": 38,
+                "dem": 84,
+                "rep": 15
+            }
+        ],
+        "tariffs": {
+            "helped": 17,
+            "hurt": 72,
+            "noDiff": 10
+        },
+        "iranWar": {
+            "right": 31,
+            "wrong": 69
+        },
+        "dataCenters": {
+            "favor": 23,
+            "oppose": 77
+        },
+        "abortion": {
+            "legalAll": 32,
+            "legalMost": 38,
+            "illegalMost": 22,
+            "illegalAll": 8,
+            "legal": 70,
+            "illegal": 30
+        },
+        "checks": {
+            "tooMuch": 8,
+            "notEnough": 77,
+            "rightAmount": 16
+        },
+        "maha": {
+            "support": 25,
+            "oppose": 46,
+            "unsure": 29
+        },
+        "fedHealthcare": {
+            "biggerRole": 67,
+            "smallerRole": 18,
+            "sameRole": 16
+        }
+    },
+    "age18_29": {
+        "id": "age18_29",
+        "name": "18\u201329 Voters",
+        "shareOfElectorate": 11,
+        "dem": 73.6,
+        "rep": 23.9,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 2,
+                "dem": 30,
+                "rep": 64
+            },
+            {
+                "name": "The economy",
+                "share": 43,
+                "dem": 71,
+                "rep": 26
+            },
+            {
+                "name": "Foreign policy",
+                "share": 5,
+                "dem": 66,
+                "rep": 31
+            },
+            {
+                "name": "Healthcare",
+                "share": 11,
+                "dem": 84,
+                "rep": 14
+            },
+            {
+                "name": "Immigration",
+                "share": 10,
+                "dem": 37,
+                "rep": 61
+            },
+            {
+                "name": "The state of democracy",
+                "share": 28,
+                "dem": 92,
+                "rep": 7
+            }
+        ],
+        "tariffs": {
+            "helped": 10,
+            "hurt": 82,
+            "noDiff": 8
+        },
+        "iranWar": {
+            "right": 18,
+            "wrong": 82
+        },
+        "dataCenters": {
+            "favor": 11,
+            "oppose": 89
+        },
+        "abortion": {
+            "legalAll": 43,
+            "legalMost": 32,
+            "illegalMost": 15,
+            "illegalAll": 10,
+            "legal": 75,
+            "illegal": 25
+        },
+        "checks": {
+            "tooMuch": 5,
+            "notEnough": 82,
+            "rightAmount": 13
+        },
+        "maha": {
+            "support": 18,
+            "oppose": 46,
+            "unsure": 36
+        },
+        "fedHealthcare": {
+            "biggerRole": 72,
+            "smallerRole": 15,
+            "sameRole": 13
+        }
+    },
+    "age18_44": {
+        "id": "age18_44",
+        "name": "18\u201344 Voters",
+        "shareOfElectorate": 30,
+        "dem": 66.7,
+        "rep": 30.8,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 31,
+                "rep": 65
+            },
+            {
+                "name": "The economy",
+                "share": 44,
+                "dem": 62,
+                "rep": 36
+            },
+            {
+                "name": "Foreign policy",
+                "share": 5,
+                "dem": 58,
+                "rep": 39
+            },
+            {
+                "name": "Healthcare",
+                "share": 10,
+                "dem": 78,
+                "rep": 19
+            },
+            {
+                "name": "Immigration",
+                "share": 10,
+                "dem": 25,
+                "rep": 73
+            },
+            {
+                "name": "The state of democracy",
+                "share": 28,
+                "dem": 89,
+                "rep": 9
+            }
+        ],
+        "tariffs": {
+            "helped": 13,
+            "hurt": 76,
+            "noDiff": 10
+        },
+        "iranWar": {
+            "right": 23,
+            "wrong": 77
+        },
+        "dataCenters": {
+            "favor": 15,
+            "oppose": 85
+        },
+        "abortion": {
+            "legalAll": 37,
+            "legalMost": 34,
+            "illegalMost": 20,
+            "illegalAll": 9,
+            "legal": 71,
+            "illegal": 29
+        },
+        "checks": {
+            "tooMuch": 6,
+            "notEnough": 79,
+            "rightAmount": 15
+        },
+        "maha": {
+            "support": 21,
+            "oppose": 47,
+            "unsure": 31
+        },
+        "fedHealthcare": {
+            "biggerRole": 67,
+            "smallerRole": 19,
+            "sameRole": 14
+        }
+    },
+    "age65": {
+        "id": "age65",
+        "name": "65+ Voters",
+        "shareOfElectorate": 36,
+        "dem": 50.4,
+        "rep": 49.0,
+        "topIssues": [
+            {
+                "name": "Crime",
+                "share": 3,
+                "dem": 9,
+                "rep": 90
+            },
+            {
+                "name": "The economy",
+                "share": 31,
+                "dem": 46,
+                "rep": 52
+            },
+            {
+                "name": "Foreign policy",
+                "share": 4,
+                "dem": 45,
+                "rep": 53
+            },
+            {
+                "name": "Healthcare",
+                "share": 6,
+                "dem": 61,
+                "rep": 38
+            },
+            {
+                "name": "Immigration",
+                "share": 16,
+                "dem": 4,
+                "rep": 95
+            },
+            {
+                "name": "The state of democracy",
+                "share": 40,
+                "dem": 74,
+                "rep": 26
+            }
+        ],
+        "tariffs": {
+            "helped": 26,
+            "hurt": 60,
+            "noDiff": 13
+        },
+        "iranWar": {
+            "right": 45,
+            "wrong": 55
+        },
+        "dataCenters": {
+            "favor": 29,
+            "oppose": 70
+        },
+        "abortion": {
+            "legalAll": 22,
+            "legalMost": 37,
+            "illegalMost": 31,
+            "illegalAll": 10,
+            "legal": 59,
+            "illegal": 40
+        },
+        "checks": {
+            "tooMuch": 11,
+            "notEnough": 68,
+            "rightAmount": 21
+        },
+        "maha": {
+            "support": 34,
+            "oppose": 36,
+            "unsure": 30
+        },
+        "fedHealthcare": {
+            "biggerRole": 57,
+            "smallerRole": 21,
+            "sameRole": 22
+        }
+    }
+};
+
 var Election = {
+    currentExitPollFilter: 'all',
+    latestAnalysisData: null,
     time: 17.5,
     speed: 1,
     paused: false,
@@ -135,6 +1193,18 @@ var Election = {
     countyWinners2024: {},
     historicalCandidateMeta: {},
     finalAnalysis: null,
+    animationFrameId: null,
+    lastFrameTime: 0,
+    countiesByState: {},
+    statePollCloseTimes: {},
+    pollCloseSchedules: [],
+    stateSvgMap: {},
+    countySvgMap: null,
+    countySvgMapState: null,
+    lastNextCloseHtml: '',
+    _lastSidebarRenderTime: 0,
+    _lastRenderedVotes: -1,
+    _fipsMap: null,
     // Year-specific, human-curated Wikimedia Commons portraits. The generic
     // candidate metadata remains the fallback for years without a dedicated
     // portrait; these paths are intentionally kept separate from vote data.
@@ -200,12 +1270,32 @@ var Election = {
 
         this.resetAnalysisUI();
 
+        this.stateSvgMap = {};
+        this.countySvgMap = null;
+        this.countySvgMapState = null;
+        this.countiesByState = {};
+        this.statePollCloseTimes = {};
+        this.pollCloseSchedules = [];
+        this.lastNextCloseHtml = '';
+        this._lastSidebarRenderTime = 0;
+        this._lastRenderedVotes = -1;
+
+        if (typeof STATES !== 'undefined') {
+            for (var sc in STATES) {
+                this.countiesByState[sc] = [];
+            }
+        }
+
         // Initialize county-level reporting data with staggered schedules
         if (typeof Counties !== 'undefined' && Counties.countyData) {
             var stateExpectedTotals = {};
+            var buckets = {};
+            var stateCloseTimes = {};
+
             for (var fips in Counties.countyData) {
                 var county = Counties.countyData[fips];
                 county.reportedPct = 0;
+                county._lastReportedPct = 0;
                 county.reportedVotes = { D: 0, R: 0, G: 0, L: 0, PSL: 0, I: 0 };
                 county.marginOfError = null;
                 county.pollsClosed = false;
@@ -220,10 +1310,11 @@ var Election = {
                 // Find this county's state
                 var cfips = fips.padStart(5, '0');
                 var cStateFips = cfips.substring(0, 2);
-                var cStateCode = null;
-                for (var sc in STATES) {
-                    if (STATES[sc].fips === cStateFips) { cStateCode = sc; break; }
-                }
+                var cStateCode = this.getStateCodeFromFips(cStateFips);
+                county._cfips = cfips;
+                county._cStateFips = cStateFips;
+                county._stateCode = cStateCode;
+
                 var cCloseTime = this.getCountyPollCloseTime(cfips, cStateCode);
                 county.pollCloseTime = cCloseTime;
 
@@ -234,6 +1325,18 @@ var Election = {
 
                 if (cStateCode) {
                     stateExpectedTotals[cStateCode] = (stateExpectedTotals[cStateCode] || 0) + county.expectedVotes;
+                    if (this.countiesByState[cStateCode]) {
+                        this.countiesByState[cStateCode].push(county);
+                    }
+                    var curMax = this.statePollCloseTimes[cStateCode];
+                    this.statePollCloseTimes[cStateCode] = (curMax === undefined ? cCloseTime : Math.max(curMax, cCloseTime));
+
+                    if (!stateCloseTimes[cStateCode]) stateCloseTimes[cStateCode] = {};
+                    var bKey = cCloseTime.toFixed(2);
+                    stateCloseTimes[cStateCode][bKey] = true;
+                    if (!buckets[bKey]) buckets[bKey] = { time: cCloseTime, states: {}, count: 0 };
+                    buckets[bKey].states[cStateCode] = true;
+                    buckets[bKey].count += 1;
                 }
             }
 
@@ -242,6 +1345,24 @@ var Election = {
                     gameData.states[stateCode].expectedVotes = stateExpectedTotals[stateCode];
                 }
             }
+
+            var schedules = [];
+            var sortedKeys = Object.keys(buckets).sort(function (a, b) { return parseFloat(a) - parseFloat(b); });
+            for (var k = 0; k < sortedKeys.length; k++) {
+                var keyStr = sortedKeys[k];
+                var bucket = buckets[keyStr];
+                var stateList = [];
+                for (var st in bucket.states) {
+                    var isSplit = Object.keys(stateCloseTimes[st] || {}).length > 1;
+                    stateList.push(isSplit ? (st + ' (Split)') : st);
+                }
+                schedules.push({
+                    time: bucket.time,
+                    count: bucket.count,
+                    stateListStr: stateList.join(', ')
+                });
+            }
+            this.pollCloseSchedules = schedules;
         }
 
         for (var code in gameData.states) {
@@ -297,39 +1418,71 @@ var Election = {
         this.updateDisplay();
         this.updatePollClosingsNext();
 
-        if (this.interval) clearInterval(this.interval);
-        this.interval = setInterval(function () {
-            if (!self.paused) {
-                self.tick();
-            }
-        }, 100);
+        if (this.interval) {
+            clearInterval(this.interval);
+            this.interval = null;
+        }
+        this.startRenderLoop();
     },
 
-    tick: function () {
-        this.time += 0.005 * this.speed;
+    startRenderLoop: function () {
+        var self = this;
+        if (this.animationFrameId) {
+            var cancelAnim = (typeof window !== 'undefined' && window.cancelAnimationFrame) ? window.cancelAnimationFrame.bind(window) : clearTimeout;
+            cancelAnim(this.animationFrameId);
+            this.animationFrameId = null;
+        }
+        var reqAnim = (typeof window !== 'undefined' && window.requestAnimationFrame) ? window.requestAnimationFrame.bind(window) : function (cb) { return setTimeout(function () { cb(Date.now()); }, 16); };
+        this.lastFrameTime = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        function frame(time) {
+            if (!time) time = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+            var elapsedSec = (time - (self.lastFrameTime || time)) / 1000;
+            self.lastFrameTime = time;
+            if (elapsedSec < 0) elapsedSec = 0;
+            if (elapsedSec > 0.1) elapsedSec = 0.1;
+
+            if (!self.paused && !self.allVotesCounted) {
+                self.tick(elapsedSec);
+            }
+
+            if (!self.allVotesCounted) {
+                self.animationFrameId = reqAnim(frame);
+            } else {
+                self.animationFrameId = null;
+            }
+        }
+        this.animationFrameId = reqAnim(frame);
+    },
+
+    tick: function (elapsedSec) {
+        if (typeof elapsedSec !== 'number' || elapsedSec <= 0) elapsedSec = 0.01667;
+        this.time += 0.05 * elapsedSec * this.speed;
 
         // Update county-level vote counts using staggered reporting schedules
         if (typeof Counties !== 'undefined' && Counties.countyData) {
             var stateAggregateSeen = {};
+            var anyCountyChanged = false;
 
             for (var fips in Counties.countyData) {
                 var county = Counties.countyData[fips];
-                var cfips = fips.padStart(5, '0');
-                var cStateFips = cfips.substring(0, 2);
+                var cCloseTime = county.pollCloseTime;
 
-                if (this.time < county.pollCloseTime) continue;
+                if (this.time < cCloseTime) continue;
 
+                var stateCode = county._stateCode;
                 if (!county.pollsClosed) {
                     county.pollsClosed = true;
-                    var stateCode = this.getStateCodeFromFips(cStateFips);
                     if (stateCode && gameData.states[stateCode]) {
                         if (!gameData.states[stateCode].pollsClosed) {
                             gameData.states[stateCode].pollsClosed = true;
                             this.pulseState(stateCode);
                         }
                     }
+                    if (stateCode) stateAggregateSeen[stateCode] = true;
+                    anyCountyChanged = true;
                 }
 
+                var prevReportedPct = county.reportedPct;
                 if (county.reportedPct < 100 && county.reportingSchedule && county.reportingSchedule.length) {
                     while (county.nextBatchIndex < county.reportingSchedule.length &&
                         this.time >= county.reportingSchedule[county.nextBatchIndex].time) {
@@ -342,41 +1495,43 @@ var Election = {
                     county.reportedPct = 100;
                 }
 
-                if (county.reportedPct > 0) {
-                    if (!county.marginOfError) {
-                        county.marginOfError = (Math.random() - 0.5) * 4; // ±2%
+                if (county.reportedPct !== prevReportedPct || county._lastReportedPct === undefined) {
+                    county._lastReportedPct = county.reportedPct;
+                    anyCountyChanged = true;
+                    if (stateCode) stateAggregateSeen[stateCode] = true;
+
+                    if (county.reportedPct > 0) {
+                        if (!county.marginOfError) {
+                            county.marginOfError = (Math.random() - 0.5) * 4; // ±2%
+                        }
+
+                        var reportingFactor = county.reportedPct / 100;
+                        var errorFactor = 1.0 + (county.marginOfError / 100);
+                        var decidedMultiplier = 1.0;
+
+                        county.reportedVotes = this.calculateCountyReportedVotes(county, reportingFactor, decidedMultiplier, errorFactor);
                     }
 
-                    var reportingFactor = county.reportedPct / 100;
-                    var errorFactor = 1.0 + (county.marginOfError / 100);
-                    var undecidedPct = county.undecided || 0;
-                    // On Election Day, undecided voters proportionally break for candidates or stay home according to base turnout. 
-                    // Multiplying by (100-undecidedPct)/100 incorrectly deletes them from the voting pool entirely.
-                    var decidedMultiplier = 1.0;
-
-                    county.reportedVotes = this.calculateCountyReportedVotes(county, reportingFactor, decidedMultiplier, errorFactor);
-                }
-
-                if (county.reportedPct > 0 && !county.called) {
-                    var countyCall = this.canCallCountyMathematically(county);
-                    if (countyCall.canCall) {
-                        county.called = true;
-                        county.calledFor = countyCall.calledFor;
+                    if (county.reportedPct > 0 && !county.called) {
+                        var countyCall = this.canCallCountyMathematically(county);
+                        if (countyCall.canCall) {
+                            county.called = true;
+                            county.calledFor = countyCall.calledFor;
+                        }
                     }
                 }
-
-                stateAggregateSeen[cStateFips] = true;
             }
 
             // Aggregate county votes to states (only those with changes)
-            for (var stateCode in gameData.states) {
-                var stateFips = STATES[stateCode] ? STATES[stateCode].fips : null;
-                if (stateFips && stateAggregateSeen[stateFips]) {
-                    this.aggregateCountyVotes(stateCode);
+            for (var sc in stateAggregateSeen) {
+                if (gameData.states[sc]) {
+                    this.aggregateCountyVotes(sc);
                 }
             }
         }
-        this.updateNationalPopularVote();
+        if (anyCountyChanged) {
+            this.updateNationalPopularVote();
+        }
 
         // Check if all votes are counted
         var allCounted = true;
@@ -402,30 +1557,32 @@ var Election = {
             }
             if ((s.reportedPct || 0) <= 0) continue;
 
-            var callCheck = this.canCallStateMathematically(code, s);
-            var currentWinner = callCheck.calledFor;
+            if (!s.called || s.reportedPct >= 99.0 || (stateAggregateSeen && stateAggregateSeen[code])) {
+                var callCheck = this.canCallStateMathematically(code, s);
+                var currentWinner = callCheck.calledFor;
 
-            if (!s.called) {
-                if (callCheck.canCall) {
-                    s.called = true;
-                    s.calledFor = currentWinner;
-                    s.callSource = 'reported-results';
-                    this.stateCallAllocations[code] = callCheck.allocation;
-                    this.addFeedItem(callCheck.message || (s.name + ' called for ' + this.getPartyLabel(s.calledFor) + ' (' + s.ev + ' EV)'));
-                    this.addRaceCall(code, s.calledFor);
-                }
-            } else {
-                // Self-Correction & Reconciliation Guard:
-                // If a state was previously called, but vote counting reaches >= 99.0% or flips the plurality winner,
-                // NEVER let s.calledFor remain out of sync with the actual winner!
-                if (currentWinner && s.calledFor !== currentWinner) {
-                    if (callCheck.canCall || s.reportedPct >= 99.0) {
-                        console.warn('Reconciling race projection for ' + code + ': ' + s.calledFor + ' -> ' + currentWinner);
+                if (!s.called) {
+                    if (callCheck.canCall) {
+                        s.called = true;
                         s.calledFor = currentWinner;
                         s.callSource = 'reported-results';
                         this.stateCallAllocations[code] = callCheck.allocation;
-                        this.addFeedItem('⚠️ PROJECTION CORRECTION: ' + s.name + ' called for ' + this.getPartyLabel(currentWinner) + ' (' + s.ev + ' EV)');
-                        this.updateRaceCallChip(code, currentWinner);
+                        this.addFeedItem(callCheck.message || (s.name + ' called for ' + this.getPartyLabel(s.calledFor) + ' (' + s.ev + ' EV)'));
+                        this.addRaceCall(code, s.calledFor);
+                    }
+                } else {
+                    // Self-Correction & Reconciliation Guard:
+                    // If a state was previously called, but vote counting reaches >= 99.0% or flips the plurality winner,
+                    // NEVER let s.calledFor remain out of sync with the actual winner!
+                    if (currentWinner && s.calledFor !== currentWinner) {
+                        if (callCheck.canCall || s.reportedPct >= 99.0) {
+                            console.warn('Reconciling race projection for ' + code + ': ' + s.calledFor + ' -> ' + currentWinner);
+                            s.calledFor = currentWinner;
+                            s.callSource = 'reported-results';
+                            this.stateCallAllocations[code] = callCheck.allocation;
+                            this.addFeedItem('⚠️ PROJECTION CORRECTION: ' + s.name + ' called for ' + this.getPartyLabel(currentWinner) + ' (' + s.ev + ' EV)');
+                            this.updateRaceCallChip(code, currentWinner);
+                        }
                     }
                 }
             }
@@ -449,15 +1606,21 @@ var Election = {
     },
 
     updateDisplay: function () {
-        document.getElementById('election-time').innerText = Utils.formatTime(this.time);
-        document.getElementById('elec-dem-ev').innerText = this.demEV;
-        document.getElementById('elec-rep-ev').innerText = this.repEV;
+        var timeStr = Utils.formatTime(this.time);
+        var timeEl = document.getElementById('election-time');
+        if (timeEl && timeEl.innerText !== timeStr) timeEl.innerText = timeStr;
+
+        var demEvEl = document.getElementById('elec-dem-ev');
+        if (demEvEl && demEvEl.innerText !== String(this.demEV)) demEvEl.innerText = this.demEV;
+
+        var repEvEl = document.getElementById('elec-rep-ev');
+        if (repEvEl && repEvEl.innerText !== String(this.repEV)) repEvEl.innerText = this.repEV;
 
         // Show third party EV count if applicable
         var thirdEvEl = document.getElementById('elec-third-ev');
         if (thirdEvEl) {
             if (gameData.thirdPartiesEnabled && this.thirdPartyEV > 0) {
-                thirdEvEl.innerText = this.thirdPartyEV;
+                if (thirdEvEl.innerText !== String(this.thirdPartyEV)) thirdEvEl.innerText = this.thirdPartyEV;
                 thirdEvEl.parentElement.classList.remove('hidden');
             } else {
                 thirdEvEl.parentElement.classList.add('hidden');
@@ -466,33 +1629,43 @@ var Election = {
 
         // Calculate bar widths - 269 is the exact middle (50%)
         // Each EV = (1/538) * 100% of the total width
-        var demWidth = (this.demEV / 538) * 100;
-        var repWidth = (this.repEV / 538) * 100;
+        var demWidth = ((this.demEV / 538) * 100).toFixed(2) + '%';
+        var repWidth = ((this.repEV / 538) * 100).toFixed(2) + '%';
 
-        document.getElementById('elec-bar-dem').style.width = demWidth + '%';
-        document.getElementById('elec-bar-rep').style.width = repWidth + '%';
+        var demBar = document.getElementById('elec-bar-dem');
+        if (demBar && demBar.style.width !== demWidth) demBar.style.width = demWidth;
+        var repBar = document.getElementById('elec-bar-rep');
+        if (repBar && repBar.style.width !== repWidth) repBar.style.width = repWidth;
 
         // If third parties are enabled and have EVs, show them
         var thirdPartyBar = document.getElementById('elec-bar-third');
         if (thirdPartyBar) {
             if (gameData.thirdPartiesEnabled && this.thirdPartyEV > 0) {
-                var thirdWidth = (this.thirdPartyEV / 538) * 100;
-                thirdPartyBar.style.width = thirdWidth + '%';
+                var thirdWidth = ((this.thirdPartyEV / 538) * 100).toFixed(2) + '%';
+                if (thirdPartyBar.style.width !== thirdWidth) thirdPartyBar.style.width = thirdWidth;
                 thirdPartyBar.style.display = 'block';
             } else {
                 thirdPartyBar.style.display = 'none';
             }
         }
-        this.updateNationalPopularVoteDisplay();
-        this.updateThirdPartyTracker();
 
-        // Live-update sidebar views
-        if (gameData.electionCountyViewState && gameData.electionSelectedCounty) {
-            this.showCountyDetail(gameData.electionSelectedCounty);
-        } else if (gameData.electionSelectedState) {
-            this.selectState(gameData.electionSelectedState);
-        } else {
-            this.showNationalSummary();
+        var nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        var votesChanged = (this.totalReportedVotes !== this._lastRenderedVotes);
+        var timeThrottleElapsed = (nowMs - (this._lastSidebarRenderTime || 0)) > 66; // ~15 FPS max for sidebar DOM rebuilding
+        if (votesChanged || timeThrottleElapsed) {
+            this._lastSidebarRenderTime = nowMs;
+            this._lastRenderedVotes = this.totalReportedVotes;
+            this.updateNationalPopularVoteDisplay();
+            this.updateThirdPartyTracker();
+
+            // Live-update sidebar views
+            if (gameData.electionCountyViewState && gameData.electionSelectedCounty) {
+                this.showCountyDetail(gameData.electionSelectedCounty);
+            } else if (gameData.electionSelectedState) {
+                this.selectState(gameData.electionSelectedState);
+            } else {
+                this.showNationalSummary();
+            }
         }
     },
 
@@ -621,7 +1794,7 @@ var Election = {
         if (county && county.s) {
             var state = gameData.states[county.s];
             if (typeof GroundOps !== 'undefined') {
-                turnoutRate += GroundOps.getPassiveOfficeBonus(county.s);
+                turnoutRate += GroundOps.getPassiveOfficeBonus(county.s, county) * ((county.v || {})[gameData.selectedParty] || 0) / 100;
                 turnoutRate += GroundOps.getGOTVLift(county.s);
             }
             if (state && state.digitalTurnoutBonus) {
@@ -650,7 +1823,7 @@ var Election = {
         if (county && county.s) {
             var state = gameData.states[county.s];
             if (typeof GroundOps !== 'undefined') {
-                turnoutRate += GroundOps.getPassiveOfficeBonus(county.s);
+                if (partyKey === gameData.selectedParty) turnoutRate += GroundOps.getPassiveOfficeBonus(county.s, county);
                 turnoutRate += GroundOps.getGOTVLift(county.s);
             }
             if (state && state.digitalTurnoutBonus) {
@@ -669,11 +1842,11 @@ var Election = {
         var totalVoters = registeredVoters * turnoutRate;
 
         // Apply additional modifiers
-        var effectivePool = totalVoters * (decidedMultiplier || 1) * (reportingFactor || 1) * (errorFactor || 1);
+        var effectivePool = totalVoters * (decidedMultiplier === undefined ? 1 : decidedMultiplier) * (reportingFactor === undefined ? 1 : reportingFactor) * (errorFactor === undefined ? 1 : errorFactor);
 
         // Cap at total registered voters
         var totalRegistered = registeredVoters;
-        var cap = totalRegistered * Math.max(0, Math.min(1, reportingFactor || 1));
+        var cap = totalRegistered * Math.max(0, Math.min(1, reportingFactor === undefined ? 1 : reportingFactor));
         if (cap > 0) {
             effectivePool = Math.min(effectivePool, cap);
         }
@@ -699,19 +1872,6 @@ var Election = {
             PSL: Math.floor(totals.PSL || 0),
             I: Math.floor(totals.I || 0)
         };
-        // Last-resort integrity guard for imported voter-roll anomalies. This is
-        // above the turnout model, so neither a district nor the state aggregate
-        // can ever display more ballots than the county's eligible population.
-        var keys = ['D', 'R', 'G', 'L', 'PSL', 'I'];
-        var totalReported = keys.reduce(function(sum, key) { return sum + reported[key]; }, 0);
-        var eligible = county && county.demographics && Number.isFinite(county.demographics.cvap)
-            ? county.demographics.cvap
-            : (county && Number.isFinite(county.p) ? county.p : 0);
-        var reportingCap = eligible * Math.min(1, Math.max(0, Number(reportingFactor) || 0) * 1.03);
-        if (reportingCap > 0 && totalReported > reportingCap) {
-            var scale = reportingCap / totalReported;
-            for (var i = 0; i < keys.length; i++) reported[keys[i]] = Math.floor(reported[keys[i]] * scale);
-        }
         return reported;
     },
 
@@ -732,23 +1892,49 @@ var Election = {
         var totalReportedVotes = 0;
 
         var allCountiesDone = true;
-        for (var fips in Counties.countyData) {
-            var paddedFips = fips.padStart(5, '0');
-            if (paddedFips.substring(0, 2) === stateFips) {
-                var county = Counties.countyData[fips];
-                totalDem += county.reportedVotes.D || 0;
-                totalRep += county.reportedVotes.R || 0;
-                totalG += county.reportedVotes.G || 0;
-                totalL += county.reportedVotes.L || 0;
-                totalPSL += county.reportedVotes.PSL || 0;
-                totalI += county.reportedVotes.I || 0;
+        var list = (this.countiesByState && this.countiesByState[stateCode]) || null;
+        if (list) {
+            for (var i = 0; i < list.length; i++) {
+                var county = list[i];
+                var crv = county.reportedVotes;
+                var crvD = crv.D || 0;
+                var crvR = crv.R || 0;
+                var crvG = crv.G || 0;
+                var crvL = crv.L || 0;
+                var crvPSL = crv.PSL || 0;
+                var crvI = crv.I || 0;
+                totalDem += crvD;
+                totalRep += crvR;
+                totalG += crvG;
+                totalL += crvL;
+                totalPSL += crvPSL;
+                totalI += crvI;
                 totalReportedPct += county.reportedPct || 0;
                 if ((county.reportedPct || 0) < 100) {
                     allCountiesDone = false;
                 }
-                totalReportedVotes += (county.reportedVotes.D || 0) + (county.reportedVotes.R || 0) + (county.reportedVotes.G || 0) +
-                    (county.reportedVotes.L || 0) + (county.reportedVotes.PSL || 0) + (county.reportedVotes.I || 0);
+                totalReportedVotes += crvD + crvR + crvG + crvL + crvPSL + crvI;
                 countyCount++;
+            }
+        } else {
+            for (var fips in Counties.countyData) {
+                var paddedFips = fips.padStart(5, '0');
+                if (paddedFips.substring(0, 2) === stateFips) {
+                    var county = Counties.countyData[fips];
+                    totalDem += county.reportedVotes.D || 0;
+                    totalRep += county.reportedVotes.R || 0;
+                    totalG += county.reportedVotes.G || 0;
+                    totalL += county.reportedVotes.L || 0;
+                    totalPSL += county.reportedVotes.PSL || 0;
+                    totalI += county.reportedVotes.I || 0;
+                    totalReportedPct += county.reportedPct || 0;
+                    if ((county.reportedPct || 0) < 100) {
+                        allCountiesDone = false;
+                    }
+                    totalReportedVotes += (county.reportedVotes.D || 0) + (county.reportedVotes.R || 0) + (county.reportedVotes.G || 0) +
+                        (county.reportedVotes.L || 0) + (county.reportedVotes.PSL || 0) + (county.reportedVotes.I || 0);
+                    countyCount++;
+                }
             }
         }
 
@@ -858,14 +2044,27 @@ var Election = {
     },
 
     getStatePollCloseTime: function (stateCode) {
-        if (typeof Counties === 'undefined' || !Counties.countyData) return null;
-        var closeTime = null;
-        for (var fips in Counties.countyData) {
-            var county = Counties.countyData[fips];
-            var code = county.s || this.getStateCodeFromFips(String(fips).padStart(5, '0').substring(0, 2));
-            if (code !== stateCode || !isFinite(Number(county.pollCloseTime))) continue;
-            closeTime = closeTime === null ? Number(county.pollCloseTime) : Math.max(closeTime, Number(county.pollCloseTime));
+        if (this.statePollCloseTimes && this.statePollCloseTimes[stateCode] !== undefined) {
+            return this.statePollCloseTimes[stateCode];
         }
+        if (typeof Counties === 'undefined' || !Counties.countyData) return null;
+        var list = (this.countiesByState && this.countiesByState[stateCode]) || null;
+        var closeTime = null;
+        if (list) {
+            for (var i = 0; i < list.length; i++) {
+                var c = list[i];
+                if (!isFinite(Number(c.pollCloseTime))) continue;
+                closeTime = closeTime === null ? Number(c.pollCloseTime) : Math.max(closeTime, Number(c.pollCloseTime));
+            }
+        } else {
+            for (var fips in Counties.countyData) {
+                var county = Counties.countyData[fips];
+                var code = county._stateCode || county.s || this.getStateCodeFromFips(String(fips).padStart(5, '0').substring(0, 2));
+                if (code !== stateCode || !isFinite(Number(county.pollCloseTime))) continue;
+                closeTime = closeTime === null ? Number(county.pollCloseTime) : Math.max(closeTime, Number(county.pollCloseTime));
+            }
+        }
+        if (this.statePollCloseTimes) this.statePollCloseTimes[stateCode] = closeTime;
         return closeTime;
     },
 
@@ -1050,10 +2249,15 @@ var Election = {
     },
 
     getStateCodeFromFips: function (stateFips) {
-        for (var code in STATES) {
-            if (STATES[code] && STATES[code].fips === stateFips) return code;
+        if (!this._fipsMap) {
+            this._fipsMap = {};
+            if (typeof STATES !== 'undefined') {
+                for (var code in STATES) {
+                    if (STATES[code] && STATES[code].fips) this._fipsMap[STATES[code].fips] = code;
+                }
+            }
         }
-        return null;
+        return this._fipsMap[stateFips] || null;
     },
 
     getCountyPollCloseTime: function (fips, stateCode) {
@@ -1216,7 +2420,7 @@ var Election = {
         var expectedVotes = state.expectedVotes || totalReported;
         var remainingVotes = Math.max(0, expectedVotes - totalReported);
         var remainingPct = expectedVotes > 0 ? (remainingVotes / expectedVotes) * 100 : 0;
-        
+
         // Strict mathematical lock: Leader leads by more than total remaining uncounted votes in the entire state
         var mathematicalLock = leader.count > (runnerUp.count + remainingVotes);
         var fullyReported = (state.reportedPct >= 99.5) || (remainingVotes <= 0 && totalReported > 0);
@@ -1310,50 +2514,70 @@ var Election = {
         var container = document.getElementById('polls-closing-next');
         if (!container || !Counties || !Counties.countyData) return;
         var now = this.time;
-        var buckets = {};
-        var stateCloseTimes = {};
 
-        for (var fips in Counties.countyData) {
-            var county = Counties.countyData[fips];
-            var closeTime = county.pollCloseTime;
-            if (closeTime === undefined || closeTime < now) continue;
-            var key = closeTime.toFixed(2);
-            var stateCode = county.stateCode;
-
-            if (!stateCloseTimes[stateCode]) stateCloseTimes[stateCode] = {};
-            stateCloseTimes[stateCode][key] = true;
-
-            if (!buckets[key]) buckets[key] = { states: {}, count: 0 };
-            buckets[key].states[stateCode] = true;
-            buckets[key].count += 1;
+        if (!this.pollCloseSchedules || !this.pollCloseSchedules.length) {
+            var buckets = {};
+            var stateCloseTimes = {};
+            for (var fips in Counties.countyData) {
+                var cty = Counties.countyData[fips];
+                var cTime = cty.pollCloseTime;
+                if (cTime === undefined) continue;
+                var bKey = cTime.toFixed(2);
+                var stCode = cty._stateCode || cty.stateCode || cty.s;
+                if (stCode) {
+                    if (!stateCloseTimes[stCode]) stateCloseTimes[stCode] = {};
+                    stateCloseTimes[stCode][bKey] = true;
+                }
+                if (!buckets[bKey]) buckets[bKey] = { time: cTime, states: {}, count: 0 };
+                if (stCode) buckets[bKey].states[stCode] = true;
+                buckets[bKey].count += 1;
+            }
+            var schedules = [];
+            var sortedKeys = Object.keys(buckets).sort(function (a, b) { return parseFloat(a) - parseFloat(b); });
+            for (var k = 0; k < sortedKeys.length; k++) {
+                var keyStr = sortedKeys[k];
+                var bucket = buckets[keyStr];
+                var stateList = [];
+                for (var st in bucket.states) {
+                    var isSplit = Object.keys(stateCloseTimes[st] || {}).length > 1;
+                    stateList.push(isSplit ? (st + ' (Split)') : st);
+                }
+                schedules.push({
+                    time: bucket.time,
+                    count: bucket.count,
+                    stateListStr: stateList.join(', ')
+                });
+            }
+            this.pollCloseSchedules = schedules;
         }
-        var times = Object.keys(buckets).map(function (k) { return parseFloat(k); }).sort(function (a, b) { return a - b; }).slice(0, 3);
-        if (!times.length) {
-            container.innerHTML = '<div class="next-close-empty">All polls closed</div>';
+
+        var upcoming = [];
+        for (var i = 0; i < this.pollCloseSchedules.length; i++) {
+            if (this.pollCloseSchedules[i].time >= now) {
+                upcoming.push(this.pollCloseSchedules[i]);
+                if (upcoming.length === 3) break;
+            }
+        }
+        if (!upcoming.length) {
+            var emptyHtml = '<div class="next-close-empty">All polls closed</div>';
+            if (this.lastNextCloseHtml !== emptyHtml) {
+                container.innerHTML = emptyHtml;
+                this.lastNextCloseHtml = emptyHtml;
+            }
             return;
         }
         var html = '';
-        for (var i = 0; i < times.length; i++) {
-            var t = times[i];
-            var key = t.toFixed(2);
-            var bucket = buckets[key];
-
-            var stateList = [];
-            for (var st in bucket.states) {
-                var isSplit = Object.keys(stateCloseTimes[st]).length > 1;
-                if (isSplit) {
-                    stateList.push(st + ' (Split)');
-                } else {
-                    stateList.push(st);
-                }
-            }
-
+        for (var j = 0; j < upcoming.length; j++) {
+            var item = upcoming[j];
             html += '<div class="next-close-row" style="display:flex;flex-direction:column;gap:2px;margin-bottom:8px;">';
-            html += '<div style="display:flex;justify-content:space-between;"><span>' + Utils.formatTime(t) + ' ET</span><span>' + bucket.count + ' counties</span></div>';
-            html += '<div style="font-size: 0.85em; color: #aaa;">' + stateList.join(', ') + '</div>';
+            html += '<div style="display:flex;justify-content:space-between;"><span>' + Utils.formatTime(item.time) + ' ET</span><span>' + item.count + ' counties</span></div>';
+            html += '<div style="font-size: 0.85em; color: #aaa;">' + item.stateListStr + '</div>';
             html += '</div>';
         }
-        container.innerHTML = html;
+        if (this.lastNextCloseHtml !== html) {
+            container.innerHTML = html;
+            this.lastNextCloseHtml = html;
+        }
     },
 
     toggleThirdPartyTracker: function () {
@@ -1584,19 +2808,42 @@ var Election = {
         xhr.send();
     },
 
+    // State polls can close in more than one time zone; the state is fully
+    // closed only after its last county closes. Counties use their own flag.
+    pollsAreClosed: function (area, stateCode) {
+        if (stateCode && this.statePollCloseTimes && this.statePollCloseTimes[stateCode] != null && Number.isFinite(Number(this.statePollCloseTimes[stateCode]))) {
+            return Number(this.time) >= Number(this.statePollCloseTimes[stateCode]);
+        }
+        return !!(area && area.pollsClosed);
+    },
+    unreportedFill: function (area, stateCode) {
+        return this.pollsAreClosed(area, stateCode) ? '#555b63' : '#25282d';
+    },
+    unreportedLabel: function (area, stateCode) {
+        return this.pollsAreClosed(area, stateCode) ? 'Awaiting Results' : 'Polls Not Yet Closed';
+    },
+
     colorElectionMap: function () {
+        var svgMap = this.stateSvgMap || (this.stateSvgMap = {});
         for (var code in gameData.states) {
             var s = gameData.states[code];
-            var path = document.querySelector('#election-map-svg #' + code);
-            if (!path) continue;
+            var path = svgMap[code];
+            if (!path) {
+                path = document.querySelector('#election-map-svg #' + code);
+                if (path) svgMap[code] = path;
+                else continue;
+            }
 
-            if (this.isShiftMapMode()) {
+            var targetFill = '#333333';
+            if (!(Number(s.reportedPct) > 0)) {
+                targetFill = this.unreportedFill(s, code);
+            } else if (this.isShiftMapMode()) {
                 var shiftYear = this.getActiveShiftYear();
                 if (s.reportedPct > 0 && this.historicalMargins[shiftYear]) {
                     var shift = this.computeStateShiftForYear(code, shiftYear);
-                    path.style.fill = shift === null ? '#444444' : Utils.getShiftColor(shift);
+                    targetFill = shift === null ? '#444444' : Utils.getShiftColor(shift);
                 } else {
-                    path.style.fill = '#444444';
+                    targetFill = '#444444';
                 }
             } else if (this.mapMode === 'projected') {
                 if (s.called || s.reportedPct >= 99.5) {
@@ -1604,29 +2851,33 @@ var Election = {
                     if (displayWinner) {
                         var result2024 = RESULTS_2024[code];
                         var isFlip = result2024 && result2024 !== displayWinner;
-                        path.style.fill = isFlip
+                        targetFill = isFlip
                             ? this.getFlipPatternFill('state', displayWinner)
                             : this.getPartyColor(displayWinner);
                     } else {
-                        path.style.fill = '#444444';
+                        targetFill = '#444444';
                     }
                 } else {
-                    path.style.fill = '#444444';
+                    targetFill = '#444444';
                 }
             } else {
                 // leader mode
                 if (s.reportedPct > 0) {
-                    var rV = Object.assign({}, s.reportedVotes || { D: 0, R: 0 });
-                    var total = 0;
-                    for (var key in rV) total += rV[key];
-                    var sortedParties = Object.keys(rV).sort(function(a, b) { return rV[b] - rV[a]; });
+                    var rV = s.reportedVotes;
+                    var total = (rV.D || 0) + (rV.R || 0) + (rV.G || 0) + (rV.L || 0) + (rV.PSL || 0) + (rV.I || 0);
+                    var sortedParties = Object.keys(rV).sort(function (a, b) { return (rV[b] || 0) - (rV[a] || 0); });
                     var p1 = sortedParties[0] || 'D';
                     var p2 = sortedParties[1];
-                    var pctMargin = total > 0 ? ((rV[p1] - (rV[p2] || 0)) / total) * 100 : 0;
-                    path.style.fill = Utils.getMarginColor(pctMargin, p1);
+                    var pctMargin = total > 0 ? (((rV[p1] || 0) - (rV[p2] || 0)) / total) * 100 : 0;
+                    targetFill = Utils.getMarginColor(pctMargin, p1);
                 } else {
-                    path.style.fill = '#333333';
+                    targetFill = '#333333';
                 }
+            }
+
+            if (path._lastFill !== targetFill) {
+                path.style.fill = targetFill;
+                path._lastFill = targetFill;
             }
         }
     },
@@ -1668,27 +2919,18 @@ var Election = {
         var stateDisplayWinner = s.reportedPct >= 100 ? this.getVoteLeaderData(s.reportedVotes).leader : s.calledFor;
         if (s.called || s.reportedPct >= 100) {
             var calledClass = stateDisplayWinner === 'D' ? 'called-dem' : (stateDisplayWinner === 'R' ? 'called-rep' : 'called-third');
-            projStatus = { text: '✓ CALLED FOR ' + this.getPartyLabel(stateDisplayWinner).toUpperCase(), cssClass: calledClass };
+            projStatus = { text: '✓ CALLED FOR ' + this.getCandidateNameForParty(stateDisplayWinner), cssClass: calledClass };
         } else if (s.reportedPct >= 100) {
             projStatus = { text: 'TOO CLOSE TO CALL', cssClass: '' };
         } else if (s.reportedPct > 0) {
             projStatus = { text: Math.floor(s.reportedPct) + '% REPORTING — COUNTING', cssClass: '' };
         } else {
-            projStatus = { text: 'POLLS STILL OPEN', cssClass: '' };
+            projStatus = { text: this.unreportedLabel(s, code), cssClass: '' };
         }
 
         var headerTitle = s.name;
         var evDisplay = s.ev + ' EV';
-        if (selectedDistrict) {
-            if (selectedDistrict.startsWith('NE-')) {
-                headerTitle = 'Nebraska - ' + selectedDistrict.replace('NE-', '') + (selectedDistrict === 'NE-1' ? 'st' : (selectedDistrict === 'NE-2' ? 'nd' : 'rd')) + ' District';
-            } else if (selectedDistrict.startsWith('ME-')) {
-                headerTitle = 'Maine - ' + selectedDistrict.replace('ME-', '') + (selectedDistrict === 'ME-1' ? 'st' : 'nd') + ' District';
-            } else {
-                headerTitle = selectedDistrict;
-            }
-            evDisplay = '1 EV';
-        }
+        if (selectedDistrict) evDisplay = '1 EV';
 
         var html = '<div class="elec-state-header">';
         html += '<div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px;">';
@@ -1759,7 +3001,15 @@ var Election = {
 
         var projStatus = null;
         if (this.winnerShown || leaderEV >= 270) {
-            projStatus = { text: '✓ PROJECTED WINNER: ' + this.getPartyLabel(leaderParty).toUpperCase(), cssClass: (leaderParty === 'D' ? 'called-dem' : (leaderParty === 'R' ? 'called-rep' : 'called-third')) };
+            var projectedParty = leaderParty;
+            if (leaderParty === 'T') {
+                var thirdTotals = { G: 0, L: 0, I: 0, PSL: 0 };
+                Object.values(this.stateCallAllocations || {}).forEach(function (allocation) {
+                    Object.keys(thirdTotals).forEach(function (party) { thirdTotals[party] += Number(allocation[party]) || 0; });
+                });
+                projectedParty = Object.keys(thirdTotals).sort(function (a, b) { return thirdTotals[b] - thirdTotals[a]; })[0];
+            }
+            projStatus = { text: '✓ PROJECTED WINNER: ' + this.getCandidateNameForParty(projectedParty), cssClass: (leaderParty === 'D' ? 'called-dem' : (leaderParty === 'R' ? 'called-rep' : 'called-third')) };
         } else {
             projStatus = { text: 'NATIONAL POPULAR VOTE — COUNTING', cssClass: '' };
         }
@@ -1852,11 +3102,11 @@ var Election = {
         var cand, partyLabel, evCount;
         if (winner === 'D') {
             cand = gameData.demTicket.pres;
-            partyLabel = 'DEMOCRATIC PARTY';
+            partyLabel = 'Democratic Party';
             evCount = this.demEV;
         } else if (winner === 'R') {
             cand = gameData.repTicket.pres;
-            partyLabel = 'REPUBLICAN PARTY';
+            partyLabel = 'Republican Party';
             evCount = this.repEV;
         } else {
             cand = gameData.candidate;
@@ -2297,31 +3547,8 @@ var Election = {
         }
         html += '</div></details>';
 
-        var exitGroupsByCategory = {};
-        analysis.exitGroups.forEach(function (group) {
-            if (!exitGroupsByCategory[group.category]) exitGroupsByCategory[group.category] = [];
-            exitGroupsByCategory[group.category].push(group);
-        });
-        var exitCategoryOrder = ['Racial/Ethnic', 'Age', 'Demographic', 'Occupational'];
-        Object.keys(exitGroupsByCategory).forEach(function (category) { if (exitCategoryOrder.indexOf(category) === -1) exitCategoryOrder.push(category); });
-        html += '<details class="final-analysis-section" open><summary>Final voter exit poll</summary><div class="final-analysis-copy"><div class="final-exit-intro"><div><span class="final-analysis-eyebrow">FINAL VOTERS ONLY</span><h3>How each modeled group voted</h3><p>These are final ballot distributions, rebuilt from the completed county count and the electorate model. They are not the last campaign poll, and there are no undecided voters.</p></div><span class="final-exit-final-flag">0% undecided</span></div>';
-        exitCategoryOrder.forEach(function (category, categoryIndex) {
-            var groups = exitGroupsByCategory[category] || [];
-            if (!groups.length) return;
-            var headingId = 'final-exit-category-' + categoryIndex;
-            html += '<section class="final-exit-category-section" aria-labelledby="' + headingId + '"><h3 id="' + headingId + '">' + esc(category) + '</h3><div class="final-exit-column">';
-            groups.forEach(function (group) {
-                html += '<article class="final-exit-card"><div class="final-exit-card-header"><div><h4>' + esc(group.name) + '</h4><span>' + pct(group.shareOfCounted) + ' of modeled final voters*</span></div><strong>' + Math.round(group.voters).toLocaleString() + '<small> modeled ballots*</small></strong></div><ol class="final-exit-choice-list">';
-                group.choices.forEach(function (choice) {
-                    var color = partyColor(choice.party);
-                    var label = choice.name + ' (' + partyLabel(choice.party) + ')';
-                    html += '<li><span class="final-exit-choice-label"><strong>' + esc(choice.name) + '</strong><small>' + esc(partyLabel(choice.party)) + '</small></span><span class="final-exit-choice-track" role="progressbar" aria-label="' + esc(label) + ' among ' + esc(group.name) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + choice.share.toFixed(1) + '"><i style="width:' + choice.share.toFixed(2) + '%;background:' + color + '"></i></span><strong class="final-exit-choice-value">' + pct(choice.share) + '</strong></li>';
-                });
-                html += '</ol></article>';
-            });
-            html += '</div></section>';
-        });
-        html += '<p class="final-analysis-footnote">*Race and ethnicity are modeled as exclusive voter cells. Geography, age, education and occupation overlap, so their ballot totals describe each group’s modeled final-voter denominator and must not be added together.</p></div></details>';
+        self.latestAnalysisData = analysis;
+        html += self.renderExitPollSection(analysis);
 
         html += '<details class="final-analysis-section" open><summary>Issue environment among final voters</summary><div class="final-analysis-copy"><p>The bars below combine final counted-vote weight with the scenario’s final state issue-salience inputs. They describe the modeled issue environment that shaped the electorate, not responses from a post-election survey.</p><div class="final-issue-list">';
         analysis.finalIssues.forEach(function (issue) { html += '<div class="final-issue-row"><div><strong>' + esc(issue.name) + '</strong><span>' + esc(issue.category) + '</span></div><div class="final-issue-track"><i style="width:' + issue.share.toFixed(2) + '%"></i></div><strong>' + pct(issue.share) + '</strong></div>'; });
@@ -2498,7 +3725,14 @@ var Election = {
 
     togglePause: function () {
         this.paused = !this.paused;
-        document.getElementById('btn-pause').innerText = this.paused ? '▶️' : '⏸️';
+        var btn = document.getElementById('btn-pause');
+        if (btn) btn.innerText = this.paused ? '▶️' : '⏸️';
+        if (!this.paused) {
+            this.lastFrameTime = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+            if (!this.animationFrameId && !this.allVotesCounted) {
+                this.startRenderLoop();
+            }
+        }
     },
 
     setSpeed: function (speed) {
@@ -2506,14 +3740,20 @@ var Election = {
         // Unpause when setting a new speed
         if (this.paused && speed > 0) {
             this.paused = false;
-            document.getElementById('btn-pause').innerText = '⏸️';
+            var btn = document.getElementById('btn-pause');
+            if (btn) btn.innerText = '⏸️';
+            this.lastFrameTime = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+            if (!this.animationFrameId && !this.allVotesCounted) {
+                this.startRenderLoop();
+            }
         }
         var btns = document.querySelectorAll('.time-btn');
         for (var i = 0; i < btns.length; i++) {
             btns[i].classList.remove('active');
         }
-        // Highlight the active speed button
-        document.getElementById('btn-' + speed + 'x').classList.add('active');
+        // Highlight the active speed button if it exists
+        var activeBtn = document.getElementById('btn-' + speed + 'x');
+        if (activeBtn) activeBtn.classList.add('active');
     },
 
     setMapMode: function (mode) {
@@ -2562,6 +3802,241 @@ var Election = {
         this.populateAnalysisYearSelect();
     },
 
+
+    renderExitPollSection: function (analysis) {
+        var self = this;
+        var filterVal = self.currentExitPollFilter || 'all';
+        var cohortHtml = self.renderExitPollCohortContent(filterVal, analysis);
+
+        var selectHtml = '<div class="exit-poll-filter-wrapper">' +
+            '<div class="exit-poll-filter-header">' +
+            '<label for="exit-poll-filter-select" class="exit-poll-filter-label">Filter Cohort Analysis</label>' +
+            '<span class="exit-poll-dataset-badge">2026 Exit Poll Dataset Active</span>' +
+            '</div>' +
+            '<div class="exit-poll-custom-select-wrapper">' +
+            '<select id="exit-poll-filter-select" class="exit-poll-filter-select" onchange="Election.handleExitPollCohortChange(this.value)">' +
+            '<option value="all"' + (filterVal === 'all' ? ' selected' : '') + '>All Voters</option>' +
+            '<option value="white"' + (filterVal === 'white' ? ' selected' : '') + '>White Voters</option>' +
+            '<option value="black"' + (filterVal === 'black' ? ' selected' : '') + '>Black Voters</option>' +
+            '<option value="hispanic"' + (filterVal === 'hispanic' ? ' selected' : '') + '>Hispanic Voters</option>' +
+            '<option value="men"' + (filterVal === 'men' ? ' selected' : '') + '>Men Voters</option>' +
+            '<option value="women"' + (filterVal === 'women' ? ' selected' : '') + '>Women Voters</option>' +
+            '<option value="whitewcollege"' + (filterVal === 'whitewcollege' ? ' selected' : '') + '>White w/College Voters</option>' +
+            '<option value="whitenocollege"' + (filterVal === 'whitenocollege' ? ' selected' : '') + '>White no College Voters</option>' +
+            '<option value="electionday"' + (filterVal === 'electionday' ? ' selected' : '') + '>Election Day Voters</option>' +
+            '<option value="early"' + (filterVal === 'early' ? ' selected' : '') + '>Early Voters</option>' +
+            '<option value="age18_29"' + (filterVal === 'age18_29' ? ' selected' : '') + '>18-29 voters</option>' +
+            '<option value="age18_44"' + (filterVal === 'age18_44' ? ' selected' : '') + '>18-44 voters</option>' +
+            '<option value="age65"' + (filterVal === 'age65' ? ' selected' : '') + '>65+ voters</option>' +
+            '</select>' +
+            '</div>' +
+            '</div>' +
+            '<div id="exit-poll-cohort-content">' + cohortHtml + '</div>';
+
+        return '<details class="final-analysis-section" open>' +
+            '<summary>Final voter exit poll</summary>' +
+            '<div class="final-analysis-copy">' + selectHtml +
+            '<p class="final-analysis-footnote">*Race and ethnicity are modeled as exclusive voter cells. Geography, age, education and occupation overlap, so their ballot totals describe each group’s modeled final-voter denominator and must not be added together.</p>' +
+            '</div>' +
+            '</details>';
+    },
+
+    renderExitPollCohortContent: function (cohortId, analysis) {
+        var self = this;
+        var esc = function (v) { return self.escapeHistoricalText(v); };
+        var pct = function (v) { return Number(v || 0).toFixed(1) + '%'; };
+        var partyLabel = function (p) { return p === 'D' ? 'Democratic' : p === 'R' ? 'Republican' : p === 'T' ? 'Third-party' : self.getPartyLabel(p); };
+        var partyColor = function (p) { return self.getPartyColor(p === 'T' ? gameData.selectedParty : p) || '#9aa4b2'; };
+
+        if (!analysis) return '<p>No analysis data available.</p>';
+        var cohorts = typeof EXIT_POLL_COHORTS_2026 !== 'undefined' ? EXIT_POLL_COHORTS_2026 : {};
+
+        function renderTopicBox(title, stats) {
+            var box = '<div class="exit-poll-topic-box"><div class="topic-title">' + esc(title) + '</div><div class="topic-stat-row">';
+            stats.forEach(function (s) {
+                box += '<span class="exit-poll-stat-pill ' + esc(s.cls) + '">' + s.val + '% ' + esc(s.lbl) + '</span>';
+            });
+            box += '</div></div>';
+            return box;
+        }
+
+        function renderTopIssues(topIssues) {
+            if (!topIssues || !topIssues.length) return '<p>No issue data recorded.</p>';
+            var out = '<div class="exit-poll-issue-bars">';
+            topIssues.forEach(function (iss) {
+                var dShare = Number(iss.dem) || 0;
+                var rShare = Number(iss.rep) || 0;
+                var oShare = Math.max(0, 100 - dShare - rShare);
+                out += '<div class="exit-poll-issue-row">' +
+                    '<div class="exit-poll-issue-hdr"><strong>' + esc(iss.name) + '</strong><span>' + iss.share + '% priority</span></div>' +
+                    '<div class="exit-poll-split-track" title="Voter Choice: Dem ' + dShare + '%, Rep ' + rShare + '%">' +
+                    '<i class="split-d" style="width:' + dShare + '%"></i>' +
+                    '<i class="split-o" style="width:' + oShare + '%"></i>' +
+                    '<i class="split-r" style="width:' + rShare + '%"></i>' +
+                    '</div>' +
+                    '<div class="exit-poll-split-lbl"><span class="dem-text">Dem ' + dShare + '%</span><span class="rep-text">Rep ' + rShare + '%</span></div>' +
+                    '</div>';
+            });
+            out += '</div>';
+            return out;
+        }
+
+        if (cohortId === 'all') {
+            var allData = cohorts['all'] || {};
+            var html = '<div class="final-exit-intro"><div><span class="final-analysis-eyebrow">FINAL VOTERS ONLY • 2026 EXIT POLL INTEGRATED</span><h3>How each modeled group voted</h3><p>These are final ballot distributions, rebuilt from the completed county count and the electorate model, calibrated against 2026 midterm exit polls. There are no undecided voters.</p></div><span class="final-exit-final-flag">0% undecided</span></div>';
+
+            html += '<div class="exit-poll-cohort-card exit-poll-overview-card">' +
+                '<div class="exit-poll-card-header"><div><h4>2026 National Electorate Issue Environment</h4><span>Cross-tabulated exit poll data across all 2026 midterm voters</span></div><span class="exit-poll-badge-outline">All Voters (100%)</span></div>' +
+                '<div class="exit-poll-grid-2col">' +
+                '<div class="exit-poll-col"><h5 class="exit-poll-subhead">Top Issues Facing the Nation</h5>' + renderTopIssues(allData.topIssues) + '</div>' +
+                '<div class="exit-poll-col"><h5 class="exit-poll-subhead">Key Policy & Structural Opinions</h5><div class="exit-poll-sentiments-grid">' +
+                renderTopicBox('AI Data Centers (Local Power Grid)', [
+                    { cls: 'oppose', lbl: 'Oppose', val: allData.dataCenters ? allData.dataCenters.oppose : 76 },
+                    { cls: 'favor', lbl: 'Favor', val: allData.dataCenters ? allData.dataCenters.favor : 23 }
+                ]) +
+                renderTopicBox('Decision to Enter War in Iran', [
+                    { cls: 'wrong', lbl: 'Wrong decision', val: allData.iranWar ? allData.iranWar.wrong : 64 },
+                    { cls: 'right', lbl: 'Right decision', val: allData.iranWar ? allData.iranWar.right : 36 }
+                ]) +
+                renderTopicBox('Tariffs on Foreign Imports', [
+                    { cls: 'hurt', lbl: 'Hurt economy', val: allData.tariffs ? allData.tariffs.hurt : 66 },
+                    { cls: 'helped', lbl: 'Helped', val: allData.tariffs ? allData.tariffs.helped : 21 },
+                    { cls: 'neutral', lbl: 'No diff', val: allData.tariffs ? allData.tariffs.noDiff : 12 }
+                ]) +
+                renderTopicBox('Abortion Legality', [
+                    { cls: 'legal', lbl: 'Legal all/most', val: allData.abortion ? allData.abortion.legal : 64 },
+                    { cls: 'illegal', lbl: 'Illegal', val: allData.abortion ? allData.abortion.illegal : 35 }
+                ]) +
+                renderTopicBox('Congressional Checks on President', [
+                    { cls: 'checks', lbl: 'Not enough checks', val: allData.checks ? allData.checks.notEnough : 72 },
+                    { cls: 'neutral', lbl: 'Right amount', val: allData.checks ? allData.checks.rightAmount : 19 }
+                ]) +
+                renderTopicBox('MAHA Public Health Movement', [
+                    { cls: 'oppose', lbl: 'Oppose', val: allData.maha ? allData.maha.oppose : 40 },
+                    { cls: 'favor', lbl: 'Support', val: allData.maha ? allData.maha.support : 29 },
+                    { cls: 'neutral', lbl: 'Unsure', val: allData.maha ? allData.maha.unsure : 31 }
+                ]) +
+                renderTopicBox('Federal Role in Healthcare', [
+                    { cls: 'bigger', lbl: 'Bigger role', val: allData.fedHealthcare ? allData.fedHealthcare.biggerRole : 61 },
+                    { cls: 'smaller', lbl: 'Smaller role', val: allData.fedHealthcare ? allData.fedHealthcare.smallerRole : 21 }
+                ]) +
+                '</div></div>' +
+                '</div></div>';
+
+            var exitGroupsByCategory = {};
+            analysis.exitGroups.forEach(function (group) {
+                if (!exitGroupsByCategory[group.category]) exitGroupsByCategory[group.category] = [];
+                exitGroupsByCategory[group.category].push(group);
+            });
+            var exitCategoryOrder = ['Racial/Ethnic', 'Age', 'Demographic', 'Gender/Orientation', 'Occupational'];
+            Object.keys(exitGroupsByCategory).forEach(function (cat) { if (exitCategoryOrder.indexOf(cat) === -1) exitCategoryOrder.push(cat); });
+
+            exitCategoryOrder.forEach(function (category, categoryIndex) {
+                var groups = exitGroupsByCategory[category] || [];
+                if (!groups.length) return;
+                var headingId = 'final-exit-category-' + categoryIndex;
+                html += '<section class="final-exit-category-section" aria-labelledby="' + headingId + '"><h3 id="' + headingId + '">' + esc(category) + '</h3><div class="final-exit-column">';
+                groups.forEach(function (group) {
+                    html += '<article class="final-exit-card"><div class="final-exit-card-header"><div><h4>' + esc(group.name) + '</h4><span>' + pct(group.shareOfCounted) + ' of modeled final voters*</span></div><strong>' + Math.round(group.voters).toLocaleString() + '<small> modeled ballots*</small></strong></div><ol class="final-exit-choice-list">';
+                    group.choices.forEach(function (choice) {
+                        var color = partyColor(choice.party);
+                        var label = choice.name + ' (' + partyLabel(choice.party) + ')';
+                        html += '<li><span class="final-exit-choice-label"><strong>' + esc(choice.name) + '</strong><small>' + esc(partyLabel(choice.party)) + '</small></span><span class="final-exit-choice-track" role="progressbar" aria-label="' + esc(label) + ' among ' + esc(group.name) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + choice.share.toFixed(1) + '"><i style="width:' + choice.share.toFixed(2) + '%;background:' + color + '"></i></span><strong class="final-exit-choice-value">' + pct(choice.share) + '</strong></li>';
+                    });
+                    html += '</ol></article>';
+                });
+                html += '</div></section>';
+            });
+
+            return html;
+        }
+
+        var cohortData = cohorts[cohortId] || { name: cohortId, shareOfElectorate: 0, dem: 50, rep: 50 };
+        var modeledGroup = analysis.exitGroups.find(function (g) { return g.id === cohortId; }) || {
+            name: cohortData.name,
+            shareOfCounted: cohortData.shareOfElectorate,
+            voters: analysis.totalVotes ? (analysis.totalVotes * (cohortData.shareOfElectorate / 100)) : 0,
+            choices: [
+                { name: 'Democratic Ticket', party: 'D', share: cohortData.dem },
+                { name: 'Republican Ticket', party: 'R', share: cohortData.rep }
+            ]
+        };
+
+        var html = '<div class="exit-poll-cohort-drilldown">' +
+            '<div class="exit-poll-cohort-card exit-poll-hero-card">' +
+            '<div class="exit-poll-hero-top">' +
+            '<div><span class="final-analysis-eyebrow">COHORT DRILLDOWN</span><h3>' + esc(cohortData.name) + '</h3><p>' + cohortData.shareOfElectorate + '% of national electorate</p></div>' +
+            '<div class="exit-poll-hero-stat"><strong>' + Math.round(modeledGroup.voters).toLocaleString() + '</strong><small>modeled scenario ballots (' + pct(modeledGroup.shareOfCounted) + ' of counted)</small></div>' +
+            '</div>' +
+            '<div class="exit-poll-choices-container">' +
+            '<h5 class="exit-poll-subhead">Modeled Candidate Choices in This Scenario</h5>' +
+            '<ol class="final-exit-choice-list">';
+        modeledGroup.choices.forEach(function (choice) {
+            var color = partyColor(choice.party);
+            var label = choice.name + ' (' + partyLabel(choice.party) + ')';
+            html += '<li><span class="final-exit-choice-label"><strong>' + esc(choice.name) + '</strong><small>' + esc(partyLabel(choice.party)) + '</small></span><span class="final-exit-choice-track" role="progressbar" aria-label="' + esc(label) + ' among ' + esc(cohortData.name) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + choice.share.toFixed(1) + '"><i style="width:' + choice.share.toFixed(2) + '%;background:' + color + '"></i></span><strong class="final-exit-choice-value">' + pct(choice.share) + '</strong></li>';
+        });
+        html += '</ol></div>' +
+            '<div class="exit-poll-benchmark-box">' +
+            '<h5 class="exit-poll-subhead">2026 Midterm Exit Poll Baseline Comparison</h5>' +
+            '<div class="exit-poll-benchmark-grid">' +
+            '<div class="exit-poll-bench-col dem"><span>2026 Exit Poll Democratic</span><strong>' + cohortData.dem.toFixed(1) + '%</strong></div>' +
+            '<div class="exit-poll-bench-col rep"><span>2026 Exit Poll Republican</span><strong>' + cohortData.rep.toFixed(1) + '%</strong></div>' +
+            '<div class="exit-poll-bench-col net"><span>2026 Margin</span><strong>' + (cohortData.dem >= cohortData.rep ? 'D+' : 'R+') + Math.abs(cohortData.dem - cohortData.rep).toFixed(1) + '</strong></div>' +
+            '</div>' +
+            '</div>' +
+            '</div>';
+
+        html += '<div class="exit-poll-cohort-card exit-poll-policy-card">' +
+            '<div class="exit-poll-card-header"><div><h4>Policy Priorities & Attitudes: ' + esc(cohortData.name) + '</h4><span>Specific cross-tabulation findings from the 2026 midterm exit polls</span></div></div>' +
+            '<div class="exit-poll-grid-2col">' +
+            '<div class="exit-poll-col"><h5 class="exit-poll-subhead">Top Issues Facing the Nation</h5>' + renderTopIssues(cohortData.topIssues) + '</div>' +
+            '<div class="exit-poll-col"><h5 class="exit-poll-subhead">Policy Positions & Sentiment</h5><div class="exit-poll-sentiments-grid">' +
+            renderTopicBox('AI Data Centers (Local Power Grid)', [
+                { cls: 'oppose', lbl: 'Oppose', val: cohortData.dataCenters ? cohortData.dataCenters.oppose : 76 },
+                { cls: 'favor', lbl: 'Favor', val: cohortData.dataCenters ? cohortData.dataCenters.favor : 23 }
+            ]) +
+            renderTopicBox('Decision to Enter War in Iran', [
+                { cls: 'wrong', lbl: 'Wrong decision', val: cohortData.iranWar ? cohortData.iranWar.wrong : 64 },
+                { cls: 'right', lbl: 'Right decision', val: cohortData.iranWar ? cohortData.iranWar.right : 36 }
+            ]) +
+            renderTopicBox('Tariffs on Foreign Imports', [
+                { cls: 'hurt', lbl: 'Hurt economy', val: cohortData.tariffs ? cohortData.tariffs.hurt : 66 },
+                { cls: 'helped', lbl: 'Helped', val: cohortData.tariffs ? cohortData.tariffs.helped : 21 },
+                { cls: 'neutral', lbl: 'No diff', val: cohortData.tariffs ? cohortData.tariffs.noDiff : 12 }
+            ]) +
+            renderTopicBox('Abortion Legality', [
+                { cls: 'legal', lbl: 'Legal all/most', val: cohortData.abortion ? cohortData.abortion.legal : 64 },
+                { cls: 'illegal', lbl: 'Illegal', val: cohortData.abortion ? cohortData.abortion.illegal : 35 }
+            ]) +
+            renderTopicBox('Congressional Checks on President', [
+                { cls: 'checks', lbl: 'Not enough checks', val: cohortData.checks ? cohortData.checks.notEnough : 72 },
+                { cls: 'neutral', lbl: 'Right amount', val: cohortData.checks ? cohortData.checks.rightAmount : 19 }
+            ]) +
+            renderTopicBox('MAHA Public Health Movement', [
+                { cls: 'oppose', lbl: 'Oppose', val: cohortData.maha ? cohortData.maha.oppose : 40 },
+                { cls: 'favor', lbl: 'Support', val: cohortData.maha ? cohortData.maha.support : 29 },
+                { cls: 'neutral', lbl: 'Unsure', val: cohortData.maha ? cohortData.maha.unsure : 31 }
+            ]) +
+            renderTopicBox('Federal Role in Healthcare', [
+                { cls: 'bigger', lbl: 'Bigger role', val: cohortData.fedHealthcare ? cohortData.fedHealthcare.biggerRole : 61 },
+                { cls: 'smaller', lbl: 'Smaller role', val: cohortData.fedHealthcare ? cohortData.fedHealthcare.smallerRole : 21 }
+            ]) +
+            '</div></div>' +
+            '</div>' +
+            '</div></div>';
+
+        return html;
+    },
+
+    handleExitPollCohortChange: function (cohortId) {
+        this.currentExitPollFilter = cohortId;
+        var container = document.getElementById('exit-poll-cohort-content');
+        if (container && this.latestAnalysisData) {
+            container.innerHTML = this.renderExitPollCohortContent(cohortId, this.latestAnalysisData);
+        }
+    },
+
     exitAnalysisMode: function () {
         if (!this.analysisMode) return;
         this.analysisMode = false;
@@ -2595,11 +4070,21 @@ var Election = {
     },
 
     skipToEnd: function () {
+        if (this.animationFrameId) {
+            var cancelAnim = (typeof window !== 'undefined' && window.cancelAnimationFrame) ? window.cancelAnimationFrame.bind(window) : clearTimeout;
+            cancelAnim(this.animationFrameId);
+            this.animationFrameId = null;
+        }
+        if (this.interval) {
+            clearInterval(this.interval);
+            this.interval = null;
+        }
         // Instantly complete all vote counting at county level
         if (typeof Counties !== 'undefined' && Counties.countyData) {
             for (var fips in Counties.countyData) {
                 var county = Counties.countyData[fips];
                 county.reportedPct = 100;
+                county._lastReportedPct = 100;
 
                 // Calculate final county votes with turnout
                 if (county.v) {
@@ -2684,14 +4169,15 @@ var Election = {
 
         var leaderText;
         if (s.reportedPct === 0) {
-            leaderText = 'POLLS STILL OPEN';
+            leaderText = this.unreportedLabel(s, code);
         } else if (s.called || s.reportedPct >= 100) {
             var tooltipWinner = s.reportedPct >= 100 ? stateLeaderData.leader : s.calledFor;
-            leaderText = '✓ ' + this.getPartyLabel(tooltipWinner) + ' +' + Math.abs(stateLeaderData.marginPct).toFixed(1);
+            leaderText = '✓ ' + Utils.getCandidateLastName(tooltipWinner) + ' +' + Math.abs(stateLeaderData.marginPct).toFixed(1);
         } else {
-            leaderText = this.getPartyLabel(stateLeaderData.leader) + ' leading +' + Math.abs(stateLeaderData.marginPct).toFixed(1);
+            leaderText = Utils.getCandidateLastName(stateLeaderData.leader) + ' +' + Math.abs(stateLeaderData.marginPct).toFixed(1);
         }
 
+        if (s.reportedPct > 0) { var leaderParty = (s.called && s.reportedPct < 100) ? s.calledFor : stateLeaderData.leader; leaderText = '<span style="color:' + this.getPartyColor(leaderParty) + '">' + leaderText + '</span>'; }
         tooltip.innerHTML = '<strong>' + s.name + '</strong><br>' + leaderText + '<br><span style="color:#888">' + Math.floor(s.reportedPct) + '% reporting</span>';
         tooltip.style.display = 'block';
         tooltip.style.left = (e.clientX + 15) + 'px';
@@ -2725,20 +4211,21 @@ var Election = {
         if (this.mapMode === 'projected') {
             if (county.called || county.reportedPct >= 100) {
                 var countyTooltipWinner = county.reportedPct >= 100 ? countyLeaderData.leader : county.calledFor;
-                leaderText = '✓ ' + this.getPartyLabel(countyTooltipWinner) + ' +' + Math.abs(countyLeaderData.marginPct).toFixed(1);
+                leaderText = '✓ ' + Utils.getCandidateLastName(countyTooltipWinner) + ' +' + Math.abs(countyLeaderData.marginPct).toFixed(1);
             } else if (!county.reportedPct || county.reportedPct === 0) {
-                leaderText = 'Reporting soon…';
+                leaderText = this.unreportedLabel(county);
             } else if (county.reportedPct >= 100) {
                 leaderText = 'Too close to call';
             } else {
                 leaderText = Math.floor(county.reportedPct) + '% reporting — counting';
             }
         } else if (!county.reportedPct || county.reportedPct === 0) {
-            leaderText = 'Reporting soon…';
+            leaderText = this.unreportedLabel(county);
         } else {
-            leaderText = this.getPartyLabel(countyLeaderData.leader) + ' +' + Math.abs(countyLeaderData.marginPct).toFixed(1);
+            leaderText = Utils.getCandidateLastName(countyLeaderData.leader) + ' +' + Math.abs(countyLeaderData.marginPct).toFixed(1);
         }
 
+        if (county.reportedPct > 0 && (this.mapMode !== 'projected' || county.called || county.reportedPct >= 100)) { var leaderParty = (county.called && county.reportedPct < 100) ? county.calledFor : countyLeaderData.leader; leaderText = '<span style="color:' + this.getPartyColor(leaderParty) + '">' + leaderText + '</span>'; }
         tooltip.innerHTML = '<strong>' + (county.n || 'County') + '</strong><br>' + leaderText + '<br><span style="color:#888">' + Math.floor(county.reportedPct || 0) + '% reporting</span>';
         tooltip.style.display = 'block';
         tooltip.style.left = (e.clientX + 15) + 'px';
@@ -2934,7 +4421,7 @@ var Election = {
         if (!record) record = yrData.counties && yrData.counties[fips];
         if (record && !record.candidates && record.c) {
             var self = this;
-            record.candidates = record.c.map(function(pair) {
+            record.candidates = record.c.map(function (pair) {
                 var meta = Object.assign({}, self.historicalCandidateMeta[pair[0]] || { name: pair[0], party: 'I', partyLabel: 'Other', img: 'images/scenario.jpg' });
                 var yearPortraits = self.historicalPortraits[String(activeYear)] || {};
                 if (yearPortraits[pair[0]]) meta.img = yearPortraits[pair[0]];
@@ -3058,6 +4545,7 @@ var Election = {
         if (party === 'R' && gameData.repTicket && gameData.repTicket.pres) {
             return gameData.repTicket.pres.name;
         }
+        if (gameData.thirdTickets && gameData.thirdTickets[party] && gameData.thirdTickets[party].pres) return gameData.thirdTickets[party].pres.name;
         return this.getPartyLabel(party);
     },
 
@@ -3364,7 +4852,7 @@ var Election = {
                     if (typeof Utils !== 'undefined' && Utils.getMarginColor) {
                         var totalDistVotes = 0;
                         for (var p in dres.votes) totalDistVotes += dres.votes[p];
-                        var sortedParties = Object.keys(dres.votes).sort(function(a, b) { return dres.votes[b] - dres.votes[a]; });
+                        var sortedParties = Object.keys(dres.votes).sort(function (a, b) { return dres.votes[b] - dres.votes[a]; });
                         var p1 = sortedParties[0] || 'D';
                         var p2 = sortedParties[1];
                         var marginPct = totalDistVotes > 0 ? ((dres.votes[p1] - (dres.votes[p2] || 0)) / totalDistVotes) * 100 : 0;
@@ -3572,25 +5060,20 @@ var Election = {
     colorCountyPath: function (path, fips, stateCode) {
         var county = Counties.countyData[fips];
         if (!county || !county.reportedVotes) {
-            path.style.fill = '#2a2a2a';
+            if (path._lastFill !== '#2a2a2a') { path.style.fill = '#2a2a2a'; path._lastFill = '#2a2a2a'; }
             return;
         }
 
-        var demVotes = county.reportedVotes.D || 0;
-        var repVotes = county.reportedVotes.R || 0;
-
-        if (this.isShiftMapMode()) {
+        var targetFill = '#2a2a2a';
+        if (!(Number(county.reportedPct) > 0)) {
+            targetFill = this.unreportedFill(county);
+        } else if (this.isShiftMapMode()) {
             var shiftYear = this.getActiveShiftYear();
             if (county.reportedPct > 0 && this.historicalMargins[shiftYear]) {
                 var shift = this.computeCountyShiftForYear(fips, shiftYear);
-                path.style.fill = shift === null ? '#2a2a2a' : Utils.getShiftColor(shift);
-            } else {
-                path.style.fill = '#2a2a2a';
+                targetFill = shift === null ? '#2a2a2a' : Utils.getShiftColor(shift);
             }
-            return;
-        }
-
-        if (this.mapMode === 'projected') {
+        } else if (this.mapMode === 'projected') {
             if (!county.called && county.reportedPct > 0) {
                 var countyCall = this.canCallCountyMathematically(county);
                 if (countyCall.canCall) {
@@ -3603,30 +5086,25 @@ var Election = {
                 if (cDisplayWinner) {
                     var result2024 = this.getCounty2024Winner(fips);
                     var isFlip = result2024 && result2024 !== cDisplayWinner;
-                    path.style.fill = isFlip
+                    targetFill = isFlip
                         ? this.getFlipPatternFill('county', cDisplayWinner)
                         : this.getPartyColor(cDisplayWinner);
-                } else {
-                    path.style.fill = '#2a2a2a';
                 }
-            } else {
-                path.style.fill = '#2a2a2a';
             }
-            return;
-        }
-
-        var cVotes = Object.assign({}, county.reportedVotes);
-        var total = 0;
-        for (var k in cVotes) total += cVotes[k];
-        
-        if (total > 0) {
-            var sortedParties = Object.keys(cVotes).sort(function(a, b) { return cVotes[b] - cVotes[a]; });
-            var p1 = sortedParties[0] || 'D';
-            var p2 = sortedParties[1];
-            var margin = ((cVotes[p1] - (cVotes[p2] || 0)) / total) * 100;
-            path.style.fill = Utils.getMarginColor(margin, p1);
         } else {
-            path.style.fill = '#2a2a2a';
+            var cVotes = county.reportedVotes;
+            var total = (cVotes.D || 0) + (cVotes.R || 0) + (cVotes.G || 0) + (cVotes.L || 0) + (cVotes.PSL || 0) + (cVotes.I || 0);
+            if (total > 0) {
+                var sortedParties = Object.keys(cVotes).sort(function (a, b) { return (cVotes[b] || 0) - (cVotes[a] || 0); });
+                var p1 = sortedParties[0] || 'D';
+                var p2 = sortedParties[1];
+                var margin = (((cVotes[p1] || 0) - (cVotes[p2] || 0)) / total) * 100;
+                targetFill = Utils.getMarginColor(margin, p1);
+            }
+        }
+        if (path._lastFill !== targetFill) {
+            path.style.fill = targetFill;
+            path._lastFill = targetFill;
         }
     },
 
@@ -3634,15 +5112,23 @@ var Election = {
         var svg = document.getElementById('county-election-map-svg');
         if (!svg || !gameData.electionCountyViewState) return;
         var stateCode = gameData.electionCountyViewState;
-        var paths = svg.querySelectorAll('path');
-        for (var i = 0; i < paths.length; i++) {
-            var path = paths[i];
-            if (path.id && path.id.charAt(0) === 'c') {
-                var fips = path.id.substring(1);
-                if (Counties.countyData[fips]) {
-                    this.colorCountyPath(path, fips, stateCode);
+        if (this.countySvgMapState !== stateCode || !this.countySvgMap) {
+            this.countySvgMapState = stateCode;
+            this.countySvgMap = [];
+            var paths = svg.querySelectorAll('path');
+            for (var i = 0; i < paths.length; i++) {
+                var path = paths[i];
+                if (path.id && path.id.charAt(0) === 'c') {
+                    var fips = path.id.substring(1);
+                    if (Counties.countyData[fips]) {
+                        this.countySvgMap.push({ path: path, fips: fips });
+                    }
                 }
             }
+        }
+        for (var j = 0; j < this.countySvgMap.length; j++) {
+            var item = this.countySvgMap[j];
+            this.colorCountyPath(item.path, item.fips, stateCode);
         }
     },
 
@@ -3743,13 +5229,13 @@ var Election = {
         var countyDisplayWinner = reportingPct >= 100 ? this.getVoteLeaderData(rVotes).leader : county.calledFor;
         if (county.called || reportingPct >= 100) {
             var calledClass = countyDisplayWinner === 'D' ? 'called-dem' : (countyDisplayWinner === 'R' ? 'called-rep' : 'called-third');
-            projStatus = { text: '✓ CALLED FOR ' + this.getPartyLabel(countyDisplayWinner).toUpperCase(), cssClass: calledClass };
+            projStatus = { text: '✓ CALLED FOR ' + this.getCandidateNameForParty(countyDisplayWinner), cssClass: calledClass };
         } else if (reportingPct >= 100) {
             projStatus = { text: '100% REPORTING — COMPLETE', cssClass: '' };
         } else if (reportingPct > 0) {
             projStatus = { text: Math.floor(reportingPct) + '% REPORTING', cssClass: '' };
         } else {
-            projStatus = { text: 'REPORTING SOON', cssClass: '' };
+            projStatus = { text: this.unreportedLabel(county), cssClass: '' };
         }
 
         var parentStateCode = gameData.electionCountyViewState || county.s || county.stateCode || null;

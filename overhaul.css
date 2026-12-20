@@ -266,6 +266,7 @@
 .ov-form-message { min-height: 20px; color: #a8e6bf; font-size: 12px; margin-top: 15px; }
 .ov-status { text-transform: capitalize; font-size: 11px; color: #e2d1a0; }
 .ov-county-profile-button { width: 100%; margin-top: 12px; background: #213444; color: #b7dffb; border-color: #527793; font-size: 12px; }
+#sp-issues-list .ov-county-profile-button { margin: 0 0 10px; }
 .ov-county-facts { display: flex; gap: 38px; border-block: 1px solid var(--ov-line); padding: 16px 0; margin: 22px 0; }
 .ov-county-facts dt { color: var(--ov-muted); font-size: 11px; margin-bottom: 6px; }
 .ov-county-facts dd { color: #f1d894; font-size: 19px; }

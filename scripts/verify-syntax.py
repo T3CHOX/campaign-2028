@@ -1,6 +1,6 @@
 import sys
 
-files = ['js/campaign.js', 'js/counties.js', 'js/election.js', 'js/utils.js']
+files = ['js/campaign.js', 'js/counties.js', 'js/election.js', 'js/utils.js', 'js/primaryCampaign.js', 'js/primaryNative.js', 'js/tutorial.js']
 all_ok = True
 
 for f in files:
@@ -42,6 +42,16 @@ for f in files:
             if ch == '\\':
                 i += 1
                 col += 1
+            elif ch == '[':
+                in_regex_class = True
+                while in_regex_class and i + 1 < len(content):
+                    i += 1
+                    col += 1
+                    if content[i] == '\\':
+                        i += 1
+                        col += 1
+                    elif content[i] == ']':
+                        in_regex_class = False
             elif ch == '/':
                 in_regex = False
         else:
@@ -53,7 +63,7 @@ for f in files:
                 in_block_comment = True
                 i += 1
                 col += 1
-            elif ch == '/' and prev_non_ws in ('(', '=', ':', ',', '!', '&', '|', '?', '[', '{', ';', 'return'):
+            elif ch == '/' and prev_non_ws in ('(', '=', ':', ',', '!', '&', '|', '?', '[', '{', ';'):
                 in_regex = True
             elif ch in ('"', "'", '`'):
                 in_str = ch
@@ -68,6 +78,9 @@ for f in files:
                 top, t_line, t_col = stack.pop()
                 if brackets[top] != ch:
                     print(f"Mismatched opened '{top}' at line {t_line}:{t_col} and closed '{ch}' at line {line}:{col} in {f}")
+                    context_snippet = content[max(0, i-50):min(len(content), i+50)]
+                    print(f"Context: {repr(context_snippet)}")
+                    print(f"Remaining stack (last 5): {stack[-5:]}")
                     err = True
                     all_ok = False
                     break

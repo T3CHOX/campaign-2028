@@ -45,22 +45,8 @@
 .primary-mode-footer{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 0;border-bottom:1px solid #39424f;margin-top:12px}
 .primary-mode-footer strong{font-size:13px}.primary-mode-footer p{font-size:11px;color:#aeb7c6;margin-top:4px}
 .primary-party-back{display:block;margin:20px auto}
-#primary-setup-content{width:min(1480px,100%);margin:0 auto;overflow:visible;padding:30px 32px}
-.primary-setup-banner{display:flex;align-items:center;gap:28px;padding:24px;background:#202630;border-left:5px solid var(--primary-accent);border-radius:5px;margin-bottom:24px}
-.primary-setup-banner .party-banner-logo{width:95px;height:95px;object-fit:contain}
-.primary-setup-banner h1{font-size:32px;margin:5px 0 9px}.primary-setup-banner p{max-width:80ch;font-size:13px;color:#bac4d2}
-.primary-setup-controls{display:flex;align-items:end;flex-wrap:wrap;gap:16px;margin-bottom:25px}.primary-setup-controls .primary-field{min-width:190px;flex:1}.primary-setup-count{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-bottom:2px}
-.primary-selection-grid.candidate-tiles-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:18px;padding:0;overflow:visible;align-items:stretch}
-.primary-candidate-tile.candidate-tile{width:100%;min-width:0;max-width:none;height:auto;min-height:390px;display:flex;flex-direction:column;position:relative;text-align:left;border:2px solid #414955;border-radius:7px;overflow:hidden;background:#202631;color:white;padding:0;transform:none}
-.primary-candidate-tile.candidate-tile:hover{border-color:#9ba8bb}.primary-candidate-tile.candidate-tile.selected{border-color:var(--tile-party-color);background:color-mix(in srgb,var(--tile-party-color) 12%,#202631);box-shadow:0 0 0 2px color-mix(in srgb,var(--tile-party-color) 40%,transparent)}
-.primary-candidate-tile .candidate-tile-img{width:100%;height:220px;object-fit:cover;object-position:50% 18%;display:block;border:0;border-radius:0;filter:none}
-.primary-candidate-tile .candidate-tile-body{display:block;padding:17px;flex:1}.primary-candidate-tile .candidate-tile-meta{display:block}
-.primary-candidate-tile .candidate-tile-name{font-size:20px;display:block;margin-bottom:6px}.primary-candidate-tile .candidate-tile-position{display:block;font-size:10px;line-height:1.5;min-height:30px;color:#b5c1d1}
-.primary-candidate-faction{display:block;font-size:10px;font-weight:600;line-height:1.5;margin:10px 0;color:#e1e6ef}
-.primary-candidate-stats{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #ffffff15;padding-top:10px;font-size:9px;color:#a6b5c8}.primary-candidate-stats strong{display:block;font-size:12px;color:#e7eef6;margin-top:4px}
-.primary-candidate-tile .candidate-tile-desc-wrapper{display:block;height:auto;max-height:83px;overflow:auto;margin-top:13px}.primary-candidate-tile .candidate-tile-desc{font-size:10px;line-height:1.55;color:#aebccd}
-.primary-selection-mark{position:absolute;right:10px;top:10px;z-index:1;width:30px;height:30px;display:grid;place-items:center;background:#111a;border:1px solid #ffffff8a;border-radius:50%;font-size:19px}.selected .primary-selection-mark{background:var(--tile-party-color);border-color:white}
-.primary-setup-footer{position:sticky;bottom:0;background:#151a23f5;padding:17px;margin-top:26px;border:1px solid #394352;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:3}
+#primary-setup-content{width:100%;margin:0;padding:0;overflow-y:auto;flex:1;display:flex;flex-direction:column}
+.candidate-tile-check{position:absolute;top:8px;left:8px;z-index:10;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;transition:all .2s ease}
 .primary-setup-summary{max-width:960px;margin:auto}.primary-setup-summary h1{margin:12px 0}.primary-setup-summary>p{color:#b5c2d1;font-size:13px}
 .primary-summary-party{border-left:3px solid var(--primary-accent);padding:18px 23px;background:#202631;margin:16px 0}.primary-summary-party h2{font-size:20px;margin-bottom:15px}.primary-summary-party>div{display:flex;gap:15px;flex-wrap:wrap}.primary-summary-contender{display:flex;align-items:center;gap:10px;font-size:12px}.primary-summary-contender small{display:block;color:#93d2ff;margin-top:4px}
 .primary-hud{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:20px;padding:20px 30px;background:#1c222c;border-bottom:1px solid #394350}
@@ -93,7 +79,7 @@
 @media(max-width:650px){.primary-priorities{grid-template-columns:repeat(2,1fr)}.primary-platform-row{grid-template-columns:1fr}.primary-map-grid{gap:3px;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(8,34px)}.primary-state-tile{padding:2px}.primary-state-tile strong{font-size:9px}.primary-state-tile span{font-size:7px}.primary-state-detail{padding:17px}.primary-state-title{flex-wrap:wrap}}
 @media(min-width:1500px){.primary-mode-content{padding-top:70px}.primary-main{padding-top:32px}}
 @media(max-width:1050px){.primary-two-column{grid-template-columns:1fr}.primary-hud-stats{gap:18px}.primary-hud-actions{width:100%}.primary-race-metrics{grid-template-columns:repeat(2,1fr)}.primary-endorser-list{grid-template-columns:1fr}.primary-priority-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:650px){.primary-mode-content{padding:30px 17px}.primary-mode-grid{grid-template-columns:1fr}.primary-mode-card{min-height:390px}.primary-mode-art{height:130px}.primary-mode-copy{padding:23px}.primary-mode-footer{align-items:flex-start;flex-direction:column}.primary-hud,.primary-main{padding:20px 16px}.primary-hud-stats{width:100%;justify-content:space-between}.primary-race-strip{padding:13px 16px}.primary-tabs{padding:0 8px}.primary-tab{padding:12px 10px}.primary-section{padding:17px}.primary-race-metrics{gap:8px}.primary-race-metrics>div{padding:13px}.primary-form-grid,.primary-platform-list{grid-template-columns:1fr}.primary-rule-list{grid-template-columns:1fr}.primary-standing{gap:8px}.primary-standing-value>strong{font-size:18px}#primary-setup-content{padding:20px 16px}.primary-setup-banner{padding:17px;gap:15px}.primary-setup-banner .party-banner-logo{width:52px;height:52px}.primary-setup-banner h1{font-size:24px}.primary-selection-grid.candidate-tiles-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.primary-candidate-tile .candidate-tile-img{height:165px}.primary-candidate-tile .candidate-tile-body{padding:11px}.primary-candidate-tile .candidate-tile-name{font-size:15px}.primary-candidate-stats{flex-wrap:wrap}.primary-candidate-tile .candidate-tile-desc-wrapper{display:none}.primary-candidate-tile.candidate-tile{min-height:335px}.primary-setup-footer{padding:11px;gap:7px}.primary-setup-footer .pp-step-indicator{display:none}.primary-priority-grid,.primary-priority-list{grid-template-columns:1fr 1fr}.primary-general-toolbar span{width:100%;margin:3px 0}.primary-news-feed li{grid-template-columns:48px 1fr;gap:8px}}
+@media(max-width:650px){.primary-mode-content{padding:30px 17px}.primary-mode-grid{grid-template-columns:1fr}.primary-mode-card{min-height:390px}.primary-mode-art{height:130px}.primary-mode-copy{padding:23px}.primary-mode-footer{align-items:flex-start;flex-direction:column}.primary-hud,.primary-main{padding:20px 16px}.primary-hud-stats{width:100%;justify-content:space-between}.primary-race-strip{padding:13px 16px}.primary-tabs{padding:0 8px}.primary-tab{padding:12px 10px}.primary-section{padding:17px}.primary-race-metrics{gap:8px}.primary-race-metrics>div{padding:13px}.primary-form-grid,.primary-platform-list{grid-template-columns:1fr}.primary-rule-list{grid-template-columns:1fr}.primary-standing{gap:8px}.primary-standing-value>strong{font-size:18px}.primary-priority-grid,.primary-priority-list{grid-template-columns:1fr 1fr}.primary-general-toolbar span{width:100%;margin:3px 0}.primary-news-feed li{grid-template-columns:48px 1fr;gap:8px}}
 @media(prefers-reduced-motion:reduce){.primary-shell *{transition:none!important;animation:none!important}.primary-mode-card:hover{transform:none}}
 
 /* Nomination details share the campaign's existing modal and control styling. */
@@ -115,3 +101,22 @@
 #campaign-nominations-button[hidden]{display:none}
 .native-primary-campaign #cv-districts{display:none}
 @media(max-width:650px){#primary-nominations-modal .ov-toolbar{grid-template-columns:1fr}#primary-nominations-modal .ov-tabs{justify-content:flex-start}#primary-nominations-modal .ov-tab{padding:9px 11px}#primary-nominations-modal .primary-section{padding:15px}}
+/* Candidate-by-candidate primary delegate standings. */
+.primary-delegate-display { display:none; min-width:0; width:min(600px, 44vw); flex:1 1 500px; color:#e7edf6; }
+body.native-primary-campaign .hud-ev-block { display:none; }
+body.native-primary-campaign .primary-delegate-display { display:block; }
+.primary-delegate-heading { display:flex; justify-content:space-between; gap:12px; font-size:.66rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#b9c6d7; }
+.primary-delegate-track { display:flex; height:5px; margin:5px 0; border-radius:5px; overflow:hidden; background:#465364; }
+.primary-delegate-list { display:flex; gap:7px; overflow-x:auto; scrollbar-width:thin; padding-bottom:3px; }
+.primary-delegate-candidate { display:flex; align-items:center; flex:0 0 auto; gap:5px; max-width:175px; padding:3px 6px; border:1px solid #405066; border-radius:6px; background:#202c3b; font-size:.7rem; }
+.primary-delegate-candidate img { width:23px; height:23px; object-fit:cover; border:2px solid; border-radius:50%; }
+.primary-delegate-candidate span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.primary-delegate-candidate strong { font-variant-numeric:tabular-nums; }
+.primary-winner { border-color:var(--winner-color) !important; box-shadow:inset 3px 0 var(--winner-color); background:color-mix(in srgb, var(--winner-color) 14%, #151c26) !important; }
+.primary-winner-check { color:var(--winner-color); font-weight:900; }
+.primary-party-btn[hidden] { display:none !important; }
+.endorser-candidate-relations { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+.endorser-candidate-relation { display:inline-flex; align-items:center; gap:4px; padding:3px 6px; border:1px solid #405066; border-radius:14px; color:#e7edf6; font-size:.72rem; }
+.endorser-candidate-relation img { width:22px; height:22px; border-radius:50%; object-fit:cover; }
+body.native-primary-campaign.primary-general-preview .hud-ev-block { display:flex; }
+body.native-primary-campaign.primary-general-preview .primary-delegate-display { display:none; }

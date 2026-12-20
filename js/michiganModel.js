@@ -189,6 +189,55 @@ var MichiganModel = {
     },
 
     /**
+     * Aggregates county partisanship and party registration across a state.
+     */
+    getStatePartisanship: function(stateCode) {
+        if (!stateCode || typeof Counties === 'undefined' || !Counties.countyData) return null;
+        var regVoters = 0, regDem = 0, regRep = 0, regUnaff = 0;
+        var newDem = 0, newRep = 0, newUnaff = 0, newTotal = 0;
+        var weightedLeanDem = 0, weightedLeanRep = 0, leanWeightTotal = 0;
+        var countyCount = 0;
+        for (var fips in Counties.countyData) {
+            var county = Counties.countyData[fips];
+            if (!county || county.s !== stateCode) continue;
+            var part = this.getCountyPartisanship(county);
+            if (!part) continue;
+            countyCount++;
+            var rv = Number(part.regVoters) || 0;
+            regVoters += rv;
+            regDem += Number(part.regDem) || 0;
+            regRep += Number(part.regRep) || 0;
+            regUnaff += Number(part.regUnaff) || 0;
+            newDem += Number(part.newVotersDem) || 0;
+            newRep += Number(part.newVotersRep) || 0;
+            newUnaff += Number(part.newVotersUnaff) || 0;
+            newTotal += Number(part.newVotersTotal) || 0;
+            var weight = Math.max(1, rv);
+            weightedLeanDem += (Number(part.partisanIndexDem) || 0.5) * weight;
+            weightedLeanRep += (Number(part.partisanIndexRep) || 0.5) * weight;
+            leanWeightTotal += weight;
+        }
+        if (!countyCount) return null;
+        var denom = regVoters > 0 ? regVoters : 1;
+        return {
+            stateCode: stateCode,
+            regVoters: regVoters,
+            regDem: regDem,
+            regRep: regRep,
+            regUnaff: regUnaff,
+            regDemPct: regDem / denom,
+            regRepPct: regRep / denom,
+            regUnaffPct: regUnaff / denom,
+            partisanIndexDem: leanWeightTotal > 0 ? (weightedLeanDem / leanWeightTotal) : 0.5,
+            partisanIndexRep: leanWeightTotal > 0 ? (weightedLeanRep / leanWeightTotal) : 0.5,
+            newVotersDem: newDem,
+            newVotersRep: newRep,
+            newVotersUnaff: newUnaff,
+            newVotersTotal: newTotal
+        };
+    },
+
+    /**
      * Calibrates county party registration into a fluid, robust baseline:
      * - Uses past election registration numbers when valid and reasonable.
      * - Fixes missing/zero or nonpartisan open-primary records using CVAP and 2020/2024 vote lean.
@@ -202,19 +251,16 @@ var MichiganModel = {
 
         // 1. Fluid Baseline Registered Voters
         var regBaseline = 0;
-        if (part && typeof part.regVoters === 'number' && part.regVoters > 100 &&
-            part.regVoters >= (pop * 0.25) && part.regVoters <= (pop * 1.15)) {
-            // Anchor to historical registered voter count
+        if (county.turnoutBaselineMeta && Number(county.regVoters) > 0) {
+            // Keep the registration denominator paired with the calibrated turnout rate.
+            regBaseline = Number(county.regVoters);
+        } else if (county.regVoters > 0) {
+            regBaseline = Number(county.regVoters);
+        } else if (part && part.regVoters > 0) {
             regBaseline = part.regVoters;
-        } else if (county.regVoters && county.regVoters > 100 &&
-                   county.regVoters >= (pop * 0.25) && county.regVoters <= (pop * 1.15)) {
-            regBaseline = county.regVoters;
         } else {
-            // Fluid baseline calculated from CVAP (~76% - 80% voter registration rate)
-            regBaseline = Math.round(cvap * 0.78);
-            if (regBaseline < 50) regBaseline = Math.round(pop * 0.60);
+            regBaseline = Math.max(1, Math.round(cvap * 0.78));
         }
-
         county.regVoters = regBaseline;
 
         // 2. Determine party registration shares
@@ -333,7 +379,7 @@ var MichiganModel = {
     getGroundOpsStrength: function(stateCode) {
         if (typeof gameData === 'undefined' || !gameData.groundOps) return 0.2;
         var go = gameData.groundOps;
-        var offices = (go.offices[stateCode] && go.offices[stateCode].count) || 0;
+        var offices = (go.offices[stateCode] && (go.offices[stateCode].weekOpened || []).length) || 0;
         var staff = go.staffLevels[stateCode] || 0;
         var vols = go.volunteerPools[stateCode] || 0;
         var vf = (go.voterFiles[stateCode] && go.voterFiles[stateCode].quality) || 0.2;
@@ -897,7 +943,37 @@ var MichiganModel = {
             var baseRegRate = 0.0012; // 0.12% per week baseline
             var demRate = baseRegRate * Math.pow(demEnthusiasm / 0.50, 1.8) * demGoMult;
             var repRate = baseRegRate * Math.pow(repEnthusiasm / 0.50, 1.8) * repGoMult;
-            var unaffRate = baseRegRate * 0.5;
+            // A bounded scenario proxy for outreach to first-time registrants;
+            // the unregistered pool and legal deadlines still limit every gain.
+            var southernStates = ['AL','AR','FL','GA','LA','MS','NC','SC','TN','TX','VA'];
+            function registrationLift(party) {
+                var best = 0;
+                activeCandidates.forEach(function(entry) {
+                    var effect = entry.party === party && entry.cand && entry.cand.firstTimeRegistration;
+                    if (!effect) return;
+                    var blackShare = Math.max(0, Math.min(1, Number(county.ig && county.ig.black || 0) / 100));
+                    var regional = southernStates.indexOf(stateCode) >= 0 ? (Number(effect.southern) || 0) * blackShare : 0;
+                    best = Math.max(best, Math.min(0.6, (Number(effect.base) || 0) + regional));
+                });
+                return 1 + best;
+            }
+            demRate *= registrationLift('D');
+            repRate *= registrationLift('R');
+            var localOffice = gameData.groundOps && gameData.groundOps.coverage && gameData.groundOps.coverage[county.fips];
+            var officeRate = localOffice ? baseRegRate * Math.min(2.5, localOffice.registration === undefined ? localOffice.reach : localOffice.registration) : 0;
+            if (playerParty === 'D') demRate += officeRate;
+            if (playerParty === 'R') repRate += officeRate;
+            var unaffRate = baseRegRate * 0.5 + (playerParty !== 'D' && playerParty !== 'R' ? officeRate : 0);
+            var ops = gameData.groundOps;
+            Object.keys(ops && ops.rivalCoverage || {}).forEach(function(id) {
+                var field = ops.rivalCoverage[id][county.fips];
+                if (!field) return;
+                var party = (ops.rivalParties || {})[id];
+                if (!party || !MichiganModel.isRegistrationOpen(stateCode, party)) return;
+                if (party === 'D') demRate += baseRegRate * field.reach;
+                else if (party === 'R') repRate += baseRegRate * field.reach;
+                else unaffRate += baseRegRate * field.reach;
+            });
 
             var newDem = Math.round(unregisteredPool * demRate * (part.partisanIndexDem || 0.5));
             var newRep = Math.round(unregisteredPool * repRate * (part.partisanIndexRep || 0.5));
@@ -1093,140 +1169,7 @@ var MichiganModel = {
         return (this.grassrootsTotals.byState[stateCode] && this.grassrootsTotals.byState[stateCode][p]) || 0;
     },
 
-    // ─── 6. DYNAMIC SYNTHETIC MICRO-VOTER COHORT GENERATOR ───────────────────
 
-    /**
-     * Generates a sample cohort of individual simulated voters for a county.
-     * Demonstrates the Michigan Model in action at the human individual voter level!
-     * Off-ballot candidates can NEVER receive votes from simulated voters.
-     */
-    generateCountyVoters: function(county, sampleSize) {
-        var count = sampleSize || 8;
-        var trueState = this.evaluateCountyTrueState(county);
-        if (!trueState) return [];
-
-        var fips = county.fips || (typeof Counties !== 'undefined' ? Counties.normalizeFips(county.fips) : String(county.fips));
-        var stateCode = county.s || (county.fips && typeof Counties !== 'undefined' ? Counties.getStateCodeFromFips(county.fips.substring(0, 2)) : 'PA');
-        var part = county.partisanship || (this.partisanshipData && this.partisanshipData[fips]) || {};
-        var regDemPct = part.regDemPct || 0.35;
-        var regRepPct = part.regRepPct || 0.40;
-
-        var names = [
-            "Marcus Hayes", "Elena Rodriguez", "James O'Connor", "Sarah Miller",
-            "David Chen", "Aaliyah Washington", "Robert Kovacs", "Emily Taylor",
-            "Carlos Morales", "Jennifer Smith", "Michael Novak", "Ashley Jackson"
-        ];
-        var archetypes = [
-            { desc: "Registered Nurse · Suburban Homeowner", ig: "suburban", age: 42 },
-            { desc: "Auto Assembly Worker · UAW Member", ig: "union", age: 51 },
-            { desc: "University Student · Retail Associate", ig: "youth", age: 21 },
-            { desc: "Retired Postal Worker · Grandparent", ig: "seniors", age: 69 },
-            { desc: "Small Business Owner · Chamber Member", ig: "smallbusiness", age: 47 },
-            { desc: "Software Engineer · Remote Tech Worker", ig: "college", age: 33 },
-            { desc: "Family Farmer · Local Co-op Member", ig: "rural", age: 58 },
-            { desc: "Logistics Specialist · Army Veteran", ig: "workingclass", age: 38 }
-        ];
-
-        var voters = [];
-        var activeCandidates = (typeof Utils !== 'undefined' && Utils.getActiveCandidates) ? Utils.getActiveCandidates() : [];
-        var availableCandidates = activeCandidates.filter(function(c) {
-            return typeof Utils !== 'undefined' && Utils.isPartyOnBallot ? Utils.isPartyOnBallot(c.party, stateCode) : (c.party === 'D' || c.party === 'R');
-        });
-        if (availableCandidates.length === 0) availableCandidates = activeCandidates;
-
-        var fipsSeed = parseInt(fips.replace(/\D/g, ''), 10) || 54321;
-
-        for (var i = 0; i < count; i++) {
-            var vSeed = (fipsSeed * (i + 13) + (i + 1) * 31337) % 10000;
-            var rVal = vSeed / 10000;
-
-            // Individual Party Identification
-            var pid = "Independent / Unaffiliated";
-            var pidParty = "I";
-            if (rVal < regDemPct) {
-                pid = "Registered Democrat";
-                pidParty = "D";
-            } else if (rVal < (regDemPct + regRepPct)) {
-                pid = "Registered Republican";
-                pidParty = "R";
-            }
-
-            var name = names[i % names.length];
-            var arch = archetypes[i % archetypes.length];
-
-            // Evaluate individual voter attitudes under the Michigan Model
-            var candAtt = (rVal * 2.4) - 1.2;
-            var policyAtt = ((vSeed % 100) / 50) - 1.0;
-            var groupAtt = (((vSeed * 3) % 100) / 50) - 1.0;
-
-            // Individual voter enthusiasm [0 - 100%]
-            var individualEnthusiasm = Math.round(Math.max(10, Math.min(98,
-                (trueState.turnoutRate * 100) + (candAtt * 15) + (policyAtt * 10) + ((rVal - 0.5) * 20))));
-
-            // Individual Decision: Vote for candidate OR Abstain (Not showing up)
-            var decision = "";
-            var decisionClass = "";
-            var willTurnout = (individualEnthusiasm >= 45);
-
-            if (!willTurnout) {
-                decision = "Abstaining / Staying Home (Low Enthusiasm)";
-                decisionClass = "voter-abstain";
-            } else {
-                // Determine if voter is currently undecided
-                var uProb = (trueState.undecidedPct || 8.0) / 100.0;
-                var isUndecided = (pidParty === 'I' || Math.abs(candAtt) < 0.28) && ((vSeed % 100) / 100.0 < (uProb * 2.2));
-
-                if (isUndecided) {
-                    decision = "Undecided / Weighing Candidates";
-                    decisionClass = "voter-undecided";
-                } else {
-                    // Determine candidate choice strictly among available on-ballot candidates
-                    var demCand = availableCandidates.find(function(c) { return c.party === 'D'; });
-                    var repCand = availableCandidates.find(function(c) { return c.party === 'R'; });
-
-                    if (pidParty === 'D' && demCand && candAtt > -0.5) {
-                        decision = "Voting for " + demCand.cand.name;
-                        decisionClass = "voter-dem";
-                    } else if (pidParty === 'R' && repCand && candAtt < 0.5) {
-                        decision = "Voting for " + repCand.cand.name;
-                        decisionClass = "voter-rep";
-                    } else {
-                        // Swing / Independent choice: choose on-ballot candidate based on county choice shares
-                        var bestCand = null;
-                        var bestShare = -1;
-                        for (var ci = 0; ci < availableCandidates.length; ci++) {
-                            var cEntry = availableCandidates[ci];
-                            var sh = trueState.candidateChoiceShares[cEntry.party] || 0;
-                            if (sh > bestShare) {
-                                bestShare = sh;
-                                bestCand = cEntry;
-                            }
-                        }
-                        if (!bestCand) bestCand = availableCandidates[0];
-
-                        decision = "Voting for " + bestCand.cand.name;
-                        decisionClass = bestCand.party === 'D' ? 'voter-dem' : (bestCand.party === 'R' ? 'voter-rep' : 'voter-third');
-                    }
-                }
-            }
-
-            voters.push({
-                name: name,
-                age: arch.age,
-                occupation: arch.desc,
-                pid: pid,
-                pidParty: pidParty,
-                enthusiasm: individualEnthusiasm,
-                candAttitude: candAtt >= 0 ? "+" + candAtt.toFixed(1) : candAtt.toFixed(1),
-                policyAttitude: policyAtt >= 0 ? "+" + policyAtt.toFixed(1) : policyAtt.toFixed(1),
-                groupAttitude: groupAtt >= 0 ? "+" + groupAtt.toFixed(1) : groupAtt.toFixed(1),
-                decision: decision,
-                decisionClass: decisionClass
-            });
-        }
-
-        return voters;
-    }
 };
 
 window.MichiganModel = MichiganModel;

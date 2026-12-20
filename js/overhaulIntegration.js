@@ -1,5 +1,6 @@
 /* Compatibility boundary for the original campaign UI and new simulation.
    Population, preferences, turnout and polls flow in one direction. */
+var SimulationState;
 (function(){
     var legacyRecompute=recomputeInterestGroupSupport;
     recomputeInterestGroupSupport=function(){if(Electorate.ready)return Electorate.recompute();return legacyRecompute();};
@@ -96,9 +97,63 @@
     // Full versioned snapshots support undo and exported saves without embedding
     // immutable demographic/profile text in every action history entry.
     var mutableCountyKeys=['v','originalV','simulationBaseV','electorateCells','turnout','turnoutBase','regVoters','undecided','issueAttention','issueMessages','partyMobilization','mobilization','adSaturation','campaignFatigue','visited','rallies','rawSwing','finalSwing','playerBuff','demBuff','repBuff'];
-    window.SimulationState={
-        serialize:function(){var data={};Object.keys(gameData).forEach(function(k){if(k!=='historyStack')data[k]=gameData[k];});var counties={};Object.keys(Counties.countyData).forEach(function(f){counties[f]={};mutableCountyKeys.forEach(function(k){if(Counties.countyData[f][k]!==undefined)counties[f][k]=Counties.countyData[f][k];});});return JSON.parse(JSON.stringify({version:2,data:data,counties:counties,policies:PolicyManager.activePolicies,reference:Electorate.reference}));},
-        restore:function(snapshot){if(!snapshot||snapshot.version!==2)throw new Error('This save predates the new demographic model. Start a new campaign.');var history=gameData.historyStack||[];Object.keys(gameData).forEach(function(k){delete gameData[k];});Object.assign(gameData,JSON.parse(JSON.stringify(snapshot.data)));gameData.currentDate=new Date(gameData.currentDate);gameData.electionDay=new Date(gameData.electionDay);gameData.historyStack=history;Object.keys(snapshot.counties).forEach(function(f){var c=Counties.countyData[f];if(!c)return;mutableCountyKeys.forEach(function(k){delete c[k];});Object.assign(c,JSON.parse(JSON.stringify(snapshot.counties[f])));});PolicyManager.activePolicies=JSON.parse(JSON.stringify(snapshot.policies));Electorate.reference=JSON.parse(JSON.stringify(snapshot.reference));Electorate.invalidate();Electorate.recompute();Object.keys(gameData.states).forEach(function(s){Counties.updateStateFromCounties(s);});return true;}
+    function fastClone(val) {
+        if (val === null || typeof val !== 'object') return val;
+        if (val instanceof Date) return new Date(val.getTime());
+        if (Array.isArray(val)) {
+            var arr = new Array(val.length);
+            for (var i = 0; i < val.length; i++) arr[i] = fastClone(val[i]);
+            return arr;
+        }
+        var copy = {};
+        for (var k in val) {
+            if (Object.prototype.hasOwnProperty.call(val, k)) copy[k] = fastClone(val[k]);
+        }
+        return copy;
+    }
+
+    SimulationState=window.SimulationState={
+        serialize:function(){
+            var data={};
+            Object.keys(gameData).forEach(function(k){
+                if(k!=='historyStack') data[k]=fastClone(gameData[k]);
+            });
+            var counties={};
+            var fipsList = Object.keys(Counties.countyData);
+            for (var fi = 0; fi < fipsList.length; fi++) {
+                var f = fipsList[fi], c = Counties.countyData[f];
+                if (!c) continue;
+                var countyObj = {};
+                for (var ki = 0; ki < mutableCountyKeys.length; ki++) {
+                    var k = mutableCountyKeys[ki];
+                    if (c[k] !== undefined) countyObj[k] = fastClone(c[k]);
+                }
+                counties[f] = countyObj;
+            }
+            return {version:2, data:data, counties:counties, policies:fastClone(PolicyManager.activePolicies), reference:fastClone(Electorate.reference)};
+        },
+        restore:function(snapshot){
+            if(!snapshot||snapshot.version!==2)throw new Error('This save predates the new demographic model. Start a new campaign.');
+            var history=gameData.historyStack||[];
+            Object.keys(gameData).forEach(function(k){delete gameData[k];});
+            Object.assign(gameData,fastClone(snapshot.data));
+            gameData.currentDate=new Date(gameData.currentDate);
+            gameData.electionDay=new Date(gameData.electionDay);
+            gameData.historyStack=history;
+            Object.keys(snapshot.counties).forEach(function(f){
+                var c=Counties.countyData[f];
+                if(!c)return;
+                mutableCountyKeys.forEach(function(k){delete c[k];});
+                Object.assign(c,fastClone(snapshot.counties[f]));
+            });
+            PolicyManager.activePolicies=fastClone(snapshot.policies);
+            Electorate.reference=fastClone(snapshot.reference);
+            if (gameData.groundOps && gameData.groundOps.nodes) GroundOps.refreshCoverage();
+            else Electorate.invalidate();
+            Electorate.recompute();
+            Object.keys(gameData.states).forEach(function(s){Counties.updateStateFromCounties(s);});
+            return true;
+        }
     };
     Campaign.saveState=function(){gameData.historyStack=gameData.historyStack||[];gameData.historyStack.push(SimulationState.serialize());if(gameData.historyStack.length>10)gameData.historyStack.shift();};
     Campaign.undoLastAction=function(){var s=(gameData.historyStack||[]).pop();if(!s)return Utils.showToast('Nothing to undo.');SimulationState.restore(s);Campaign.updateHUD();Campaign.colorMap();if(typeof OverhaulUI!=='undefined')OverhaulUI.refresh();Utils.showToast('Action undone.');};

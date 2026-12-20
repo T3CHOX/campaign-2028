@@ -5,7 +5,7 @@ var IssueModel = {
     positions: ['Far Left','Left','Center Left','Center','Center Right','Right','Far Right'].map(function(label,index) {
         return { id:label.toLowerCase().replace(/ /g,'_'), label:label, value:[-9,-6,-3,0,3,6,9][index], index:index };
     }),
-    aliases: {jobs:'economy',environment:'climate',inequality:'taxation',freedom:'privacy',civil_rights:'civilrights',bipartisanship:'executive',pragmatism:'govspend',nationalism:'foreign',border:'immigration'},
+    aliases: {jobs:'economy',environment:'climate',inequality:'taxation',freedom:'privacy',civil_rights:'civilrights',bipartisanship:'executive',pragmatism:'govspend',nationalism:'foreign',border:'immigration',datacenters:'datacenters',iran:'iran_conflict',tariffs:'tariffs_cost',maha:'maha_health'},
     canonical: function(id) { return this.aliases[id] || id; },
     getIssue: function(id) { return this.registry?this.registry[this.canonical(id)]:CORE_ISSUES.find(function(i){return i.id===IssueModel.canonical(id);}); },
     candidate: function(candidate) {
@@ -572,6 +572,42 @@ var IssueModel = {
         'Favor industry standards and targeted rules for concrete harms, avoiding broad licensing that could limit competition.',
         'Minimize new AI regulation and accelerate domestic development, using existing laws to address specific unlawful conduct.',
         'Reject most federal controls on AI development or deployment, allowing rapid private experimentation and market-driven responses to disruption.'
+    ]);
+    add('datacenters','AI data centers & power grid','Government & Technology','economy','Rapid construction of large-scale AI data centers raises questions of local zoning, electricity grid reliability, water consumption, and consumer utility bills.',[
+        'Enact a national moratorium on large data center construction, mandate community veto power, and ban fossil-fueled grid expansion for tech facilities.',
+        'Require data center operators to build 100% dedicated renewable generation, pay community impact fees, and insulate household consumers from rate hikes.',
+        'Establish federal efficiency and water-use standards, protect grid reliability, and require tech companies to contribute to local electrical infrastructure.',
+        'Balance technological infrastructure growth with local community review, ensuring transparent utility pricing and grid modernization.',
+        'Accelerate local data center approvals while relying on market contracts and private co-location with nuclear and gas generation.',
+        'Exempt data center infrastructure from federal environmental delays and limit municipal zoning vetoes over commercial technology facilities.',
+        'Deregulate electrical and technology permitting completely, preempt local land-use barriers, and promote unrestricted private data infrastructure.'
+    ]);
+    add('iran_conflict','War in Iran & Middle East','Defense & World','foreign','Military conflict with Iran raises critical choices between diplomatic de-escalation and withdrawal versus decisive deterrence, sanctions, and regional defense.',[
+        'Immediately withdraw all U.S. forces, end offensive military action in the Persian Gulf, and repeal broad unilateral economic sanctions.',
+        'Cease direct military strikes, prioritize international diplomacy and de-escalation, and require explicit Congressional authorization for any hostilities.',
+        'Pursue regional ceasefires and diplomatic off-ramps while maintaining defensive deterrence and safeguarding international shipping lanes.',
+        'Balance targeted military deterrence against Iranian escalation with active diplomatic negotiation alongside regional allies.',
+        'Enforce strict economic sanctions, provide extensive defense support to regional partners, and execute proportional military strikes against provocations.',
+        'Maintain sustained military pressure and interdiction to degrade Iranian capabilities, rejecting premature concessions or conditional drawdowns.',
+        'Execute decisive, unrestricted military operations to neutralize hostile infrastructure and compel full submission, rejecting diplomatic restraints.'
+    ]);
+    add('tariffs_cost','Tariffs & consumer prices','Economy & Work','trade','Protective import tariffs balance reshoring domestic manufacturing against the immediate risk of higher grocery, hardware, automobile, and household prices.',[
+        'Eliminate consumer tariffs that raise household costs, replacing them with public ownership and direct production subsidies for domestic goods.',
+        'Reject broad consumer import levies, targeting narrow tariffs strictly to enforced labor and environmental violations abroad.',
+        'Eliminate tariffs on basic household goods, groceries, and materials while protecting vital domestic green and advanced technology industries.',
+        'Maintain targeted, predictable trade tariffs on strategic sectors, pairing them with inflation monitoring and selective consumer relief.',
+        'Support moderate baseline tariffs to protect domestic jobs, granting exemptions where consumer price impacts become severe.',
+        'Impose comprehensive across-the-board tariffs on foreign imports to rebuild American manufacturing, accepting short-term consumer adjustments.',
+        'Enact aggressive, universal protective tariffs and extensive import bans, prioritizing national economic autarky over consumer import prices.'
+    ]);
+    add('maha_health','Public health & food standards (MAHA)','Health & Well-Being','healthcare','Debates over the Make America Healthy Again movement weigh government dietary regulation, chronic disease prevention, and vaccine policy against institutional expertise.',[
+        'Ban toxic additives and ultra-processed foods, restrict corporate agribusiness monopolies, and provide universal public preventative healthcare.',
+        'Strengthen FDA food additive bans, tax ultra-processed ingredients, and expand scientific public health research and routine childhood immunization.',
+        'Reform dietary guidelines, restrict harmful food chemicals, and support evidence-based nutrition education while preserving scientific vaccine oversight.',
+        'Promote healthy food access, transparent nutritional labeling, and voluntary lifestyle interventions while upholding established clinical standards.',
+        'Focus on food transparency, fitness incentives, and agricultural reform while limiting mandatory federal public health mandates.',
+        'Embrace MAHA priorities targeting processed foods and chronic disease, challenge bureaucratic health agency consensus, and protect individual health choice.',
+        'Radically overhaul federal health agencies, remove fluoride and corporate additives, and roll back federal vaccine and clinical mandates.'
     ]);
     CORE_ISSUES.splice.apply(CORE_ISSUES,[0,CORE_ISSUES.length].concat(catalog));
     IssueModel.registry={};catalog.forEach(function(issue){IssueModel.registry[issue.id]=issue;});

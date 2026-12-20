@@ -586,6 +586,105 @@
             }).join('') + '</tbody></table></div>';
     }
 
+    function openState(stateCode) {
+        var code = stateCode || (typeof gameData !== 'undefined' && gameData.selectedState);
+        var stateObj = code && typeof STATES !== 'undefined' && STATES[code];
+        if (!code || !stateObj) { toast('Select a state to read its profile.'); return; }
+        var stateName = stateObj.name || (gameData.states && gameData.states[code] && gameData.states[code].name) || code;
+        var body = dialog('ov-county', stateName, false);
+        var allCounties = (typeof Counties !== 'undefined' && Counties.countyData) ? Counties.countyData : {};
+        var stateCounties = [];
+        for (var fips in allCounties) {
+            if (allCounties[fips] && allCounties[fips].s === code) stateCounties.push(allCounties[fips]);
+        }
+        if (!stateCounties.length) {
+            body.innerHTML = empty('Statewide demographic profile data is not available for ' + esc(stateName) + ' yet.');
+            openDialog('ov-county');
+            return;
+        }
+        var totalPop = 0, totalCvap = 0, incSum = 0, incWt = 0, povSum = 0, povWt = 0, colSum = 0, colWt = 0, ageSum = 0, ageWt = 0;
+        var tierPop = { urban: 0, suburban: 0, rural: 0 };
+        var industrySums = {}, industryWt = 0;
+        var vDem = 0, vRep = 0, vWt = 0;
+        stateCounties.forEach(function (c) {
+            var pop = Number(c.demographics && c.demographics.population) || Number(c.p) || 0;
+            var cvap = Number(c.demographics && c.demographics.cvap) || Math.round(pop * 0.76);
+            totalPop += pop;
+            totalCvap += cvap;
+            var tier = String(c.t || '').toLowerCase();
+            if (tier.indexOf('urban') >= 0 && tier.indexOf('suburban') < 0) tierPop.urban += pop;
+            else if (tier.indexOf('suburban') >= 0 || tier.indexOf('mixed') >= 0) tierPop.suburban += pop;
+            else tierPop.rural += pop;
+            var ctx = c.context || {};
+            if (ctx.medianIncome > 0 && pop > 0) { incSum += ctx.medianIncome * pop; incWt += pop; }
+            if (ctx.povertyPct >= 0 && pop > 0) { povSum += ctx.povertyPct * pop; povWt += pop; }
+            if (ctx.collegePct >= 0 && pop > 0) { colSum += ctx.collegePct * pop; colWt += pop; }
+            if (ctx.medianAge > 0 && pop > 0) { ageSum += ctx.medianAge * pop; ageWt += pop; }
+            if (ctx.industryShares && pop > 0) {
+                industryWt += pop;
+                Object.keys(ctx.industryShares).forEach(function (ind) {
+                    industrySums[ind] = (industrySums[ind] || 0) + (Number(ctx.industryShares[ind]) || 0) * pop;
+                });
+            }
+            var v = c.originalV || c.simulationBaseV || c.v || {};
+            var reg = Number(c.regVoters) || pop || 1;
+            if ((v.D || 0) + (v.R || 0) > 0) {
+                vDem += (v.D || 0) * reg;
+                vRep += (v.R || 0) * reg;
+                vWt += reg;
+            }
+        });
+        var topSectors = Object.keys(industrySums).map(function (k) {
+            return { name: k, pct: industryWt > 0 ? industrySums[k] / industryWt : 0 };
+        }).sort(function (a, b) { return b.pct - a.pct; }).slice(0, 3);
+        var domTier = 'mixed';
+        if (totalPop > 0) {
+            if (tierPop.urban >= tierPop.suburban && tierPop.urban >= tierPop.rural) domTier = 'urban/metropolitan';
+            else if (tierPop.suburban >= tierPop.rural) domTier = 'suburban/mixed';
+            else domTier = 'small-town and rural';
+        }
+        var dLean = vWt > 0 ? vDem / vWt : 50;
+        var rLean = vWt > 0 ? vRep / vWt : 50;
+        var leanDiff = dLean - rLean;
+        var leanLabel = Math.abs(leanDiff) < 3.5 ? 'competitive / swing' : (leanDiff > 0 ? 'Democratic-leaning' : 'Republican-leaning');
+        var isPrimary = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
+        var secondFactLabel = 'Electoral votes';
+        var secondFactVal = String((gameData.states && gameData.states[code] && gameData.states[code].ev) || stateObj.ev || 0);
+        if (isPrimary && typeof PrimaryCampaign !== 'undefined' && typeof PrimaryNative !== 'undefined') {
+            var fp = PrimaryNative.getFocusedParty ? PrimaryNative.getFocusedParty() : 'D';
+            var contests = PrimaryCampaign.getContests(fp) || [];
+            var contestObj = contests.find(function (x) { return x.state === code && x.delegates; });
+            if (contestObj) {
+                secondFactLabel = 'Primary delegates';
+                secondFactVal = String(contestObj.delegates || 0);
+            }
+        }
+        var sectorPhrase = topSectors.length >= 2
+            ? (topSectors[0].name + ' and ' + topSectors[1].name)
+            : (topSectors[0] ? topSectors[0].name : 'diverse service and industrial sectors');
+        var summary = stateName + ' is a ' + domTier + ' state whose employed residents work prominently in ' + sectorPhrase + '.';
+        var p1 = 'The 2019–2023 ACS county aggregates estimate ' + number(Math.round(totalPop), 0) + ' residents and ' + number(Math.round(totalCvap), 0) + ' citizens aged 18 or older across ' + stateCounties.length + ' county-equivalent jurisdictions.';
+        if (topSectors.length >= 3) {
+            p1 += ' Statewide, the three largest listed employment sectors account for ' + topSectors.map(function (s) { return s.pct.toFixed(1) + '% in ' + s.name; }).join(', ') + '. These measure residents’ industries across all counties.';
+        }
+        var p2 = '';
+        if (incWt > 0 || colWt > 0 || povWt > 0) {
+            var parts = [];
+            if (incWt > 0) parts.push('Population-weighted county median household income averages $' + number(Math.round(incSum / incWt), 0) + ' in 2023 inflation-adjusted dollars.');
+            if (povWt > 0 && colWt > 0) parts.push('An estimated ' + (povSum / povWt).toFixed(1) + '% of the poverty-status universe is below the poverty line, while ' + (colSum / colWt).toFixed(1) + '% of adults 25 and older hold at least a bachelor’s degree.');
+            if (ageWt > 0) parts.push('The weighted median resident age is ' + (ageSum / ageWt).toFixed(1) + '.');
+            p2 = parts.join(' ');
+        }
+        var p3 = 'The imported electoral scenario baseline is ' + leanLabel + '. This is a party-support summary, not a measurement of every resident’s ideology; economic and social preferences vary across urban, suburban, and rural regions.';
+        body.innerHTML = '<span class="ov-eyebrow">STATE FIELD GUIDE · ' + esc(code) + '</span>' +
+            '<p class="ov-intro">' + esc(summary) + '</p>' +
+            '<dl class="ov-county-facts"><div><dt>Population</dt><dd>' + number(Math.round(totalPop), 0) + '</dd></div><div><dt>' + esc(secondFactLabel) + '</dt><dd>' + esc(secondFactVal) + '</dd></div><div><dt>Counties</dt><dd>' + number(stateCounties.length, 0) + '</dd></div></dl>' +
+            '<div class="ov-prose ov-county-text"><p>' + esc(p1) + '</p>' + (p2 ? '<p>' + esc(p2) + '</p>' : '') + '<p>' + esc(p3) + '</p></div>' +
+            '<aside class="ov-methodology"><h3>About this profile</h3><p>Generated from validated structured ACS 2019–2023 county facts aggregated across the state; electoral interpretation is a modeled scenario baseline.</p>' +
+            '<h4>Sources</h4><ul><li><a href="https://www.census.gov/programs-surveys/acs/data/summary-file.html" target="_blank" rel="noopener noreferrer">ACS 2019–2023 county tables and methodology</a></li><li><a href="https://api.census.gov/data/2023/acs/acs5/groups/C24030.html" target="_blank" rel="noopener noreferrer">Resident employment by industry (C24030)</a></li></ul></aside>';
+        openDialog('ov-county');
+    }
+
     function openCounty(fips) {
         var county = typeof Counties !== 'undefined' && Counties.countyData && Counties.countyData[fips || gameData.selectedCounty];
         if (!county) { toast('Select a county to read its profile.'); return; }
@@ -629,7 +728,7 @@
         });
         return lines.length ? '<details class="ov-demographic-method"><summary>Demographic data & limitations</summary><dl class="ov-facts">' + lines.join('') + '</dl></details>' : '';
     }
-    function addCountyButton() {
+    function refreshCountyAdControls() {
         if (!selectedCounty()) return;
         refreshTvMarketLabel();
         var issueSelect = el('tv-ad-issue');
@@ -642,16 +741,6 @@
         if (tvContainer) Array.from(tvContainer.children).forEach(function (child) {
             if (child.tagName === 'DIV' && child.textContent.indexOf('Select an ad type') === 0) child.textContent = 'Choose a message to review your audience, cost, and duration before launch.';
         });
-        var area = el('sp-issues-list');
-        if (area && !el('ov-county-profile-button')) {
-            var profileButton = document.createElement('button');
-            profileButton.id = 'ov-county-profile-button';
-            profileButton.className = 'ov-button ov-county-profile-button';
-            profileButton.type = 'button';
-            profileButton.dataset.ovAction = 'county-profile';
-            profileButton.textContent = 'Read county profile ↗';
-            area.appendChild(profileButton);
-        }
     }
     function refreshTvMarketLabel() {
         var county = selectedCounty(), label = el('tv-ads-market');
@@ -758,12 +847,13 @@
             }
         };
         app.openCountyProfile = openCounty;
+        app.openStateProfile = openState;
         if (typeof Counties !== 'undefined' && Counties.selectCounty && !Counties.selectCounty.overhaulUIWrapped) {
             var selectCounty = Counties.selectCounty;
-            Counties.selectCounty = function () { var result = selectCounty.apply(this, arguments); addCountyButton(); return result; };
+            Counties.selectCounty = function () { var result = selectCounty.apply(this, arguments); refreshCountyAdControls(); return result; };
             Counties.selectCounty.overhaulUIWrapped = true;
         }
-        addCountyButton();
+        refreshCountyAdControls();
     }
 
     document.addEventListener('click', function (event) {
@@ -777,6 +867,7 @@
         if (action === 'group-category') { renderGroups(target.dataset.category); var selected = el('ov-groups').querySelector('.ov-tab[aria-pressed="true"]'); if (selected) selected.focus(); }
         if (action === 'group-detail') openGroup(target.dataset.group);
         if (action === 'county-profile') openCounty();
+        if (action === 'state-profile') openState();
     });
     document.addEventListener('input', function (event) {
         if (event.target.id === 'ov-issue-search') { ui.issueSearch = event.target.value; filterIssues(); }
@@ -814,7 +905,7 @@
         else if (!event.shiftKey && (document.activeElement === last || !top.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
     }, true);
     window.InterestGroupsUI = { renderFinalResultsPanel: renderFinalResultsPanel, renderMovementSummary: movementSummary };
-    window.OverhaulUI = { install: wire, refreshCountyButton: addCountyButton, refresh: function () {
+    window.OverhaulUI = { install: wire, refreshCountyButton: refreshCountyAdControls, refresh: function () {
         if (el('ov-groups') && !el('ov-groups').classList.contains('hidden')) renderGroups();
         if (el('ov-group-detail') && !el('ov-group-detail').classList.contains('hidden') && ui.groupId) el('ov-group-detail-body').innerHTML = renderGroupDetail(ui.groupId);
         if (el('ov-ads') && !el('ov-ads').classList.contains('hidden')) { readAdForm(); renderAds(); }

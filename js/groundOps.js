@@ -26,41 +26,228 @@ var GroundOps = {
     },
 
     // 2A. OPEN OFFICE
-    openFieldOffice: function(stateCode, countyFips) {
-        var cost = 1.8; // $1.8M
-        var energyCost = 1;
-        
-        if (gameData.funds < cost) return false;
-        if (gameData.energy < energyCost) return false;
-        
-        // Deduct cost
-        gameData.funds -= cost;
-        gameData.energy -= energyCost;
-        
-        var stateOps = gameData.groundOps.offices[stateCode];
-        stateOps.count += 1;
-        stateOps.weekOpened.push(gameData.currentWeek || 1);
-        
-        // Determine quality
-        var qualityBump = 0.5;
-        if ((gameData.currentWeek || 1) <= 5) qualityBump += 0.2;
-        
-        // If state margin is close (within 8%), it's a competitive office
-        var stateMargin = 0;
-        if (gameData.states && gameData.states[stateCode]) {
-            stateMargin = Math.abs(gameData.states[stateCode].margin || 0);
+    officeWeek: function() {
+        return Math.floor(new Date(gameData.currentDate).getTime() / 604800000);
+    },
+
+    tiers: [
+        {name:'Rural Outpost', cost:1, rent:1, output:1},
+        {name:'Standard', cost:1.8, rent:1.75, output:1.65},
+        {name:'Metro Hub', cost:2.8, rent:2.65, output:2.35}
+    ],
+
+    officeTerms: function(county, tier) {
+        var voters = county.regVoters || county.p * 0.7 || 20000;
+        var countyType = Utils.getDisplayTier(county.t);
+        var market = countyType === 'Highly Urban' ? 1.8 : countyType === 'Urban/Dense Suburban' ? 1.55 : countyType === 'Suburban/Mixed' ? 1.35 : 1;
+        var income = county.context && county.context.medianIncome;
+        if (income > 0) market *= Math.max(0.75, Math.min(1.8, income / 70000));
+        var month = new Date(gameData.currentDate).getMonth();
+        var late = new Date(gameData.currentDate).getFullYear() === 2028 && (month === 9 || month === 10);
+        var plan = this.tiers[(tier || 1) - 1];
+        return {staffMultiplier: market * (late ? 1.3 : 1), capacity: Math.min(6, Math.max(1, Math.ceil(voters / 160000))),
+            cost: market * (late ? 0.78 : 0.60) * plan.cost, rent: market * (late ? 0.0675 : 0.045) * plan.rent,
+            efficiency: late ? 0.75 : month >= 2 && month <= 7 ? 1.15 : 1};
+    },
+
+    directives: function(county) {
+        var ops = gameData.groundOps;
+        var saved = ops.directives && ops.directives[county.fips] || {};
+        var date = gameData.electionDay;
+        if (typeof PrimaryNative !== 'undefined' && PrimaryNative.active()) {
+            var race = PrimaryCampaign.getContests(gameData.selectedParty).find(function(c) {
+                return c.state === county.s && c.status === 'scheduled' && c.delegates > 0;
+            });
+            date = race && new Date(race.date + 'T12:00:00');
         }
-        if (stateMargin <= 8) qualityBump += 0.1;
-        
-        stateOps.quality = Math.min(1.0, stateOps.quality + qualityBump);
-        
-        Utils.addLog("Opened Field Office in " + STATES[stateCode].name + ". (-$" + cost + "M, -1 Energy)");
+        var days = date ? Math.round((new Date(date) - new Date(gameData.currentDate)) / 86400000) : Infinity;
+        var late = days >= 0 && days <= 42;
+        var registration = typeof MichiganModel !== 'undefined' && MichiganModel.isRegistrationOpen(county.s);
+        var focus = saved.focus || 'balanced';
+        if ((focus === 'registration' && !registration) || (focus === 'gotv' && !late)) focus = 'balanced';
+        return {focus:focus, surge:late && !!saved.surge, late:late, registration:registration};
+    },
+
+    setDirectives: function(county, changes) {
+        var ops = gameData.groundOps;
+        var settings = Object.assign(this.directives(county), changes);
+        (ops.directives || (ops.directives = {}))[county.fips] = {focus:settings.focus, surge:settings.surge};
+        this.refreshCoverage();
+    },
+
+    upgradeOffice: function(node) {
+        var county = Counties.countyData[node.fips], tier = node.tier || 1;
+        if (tier >= this.tiers.length || node.closed != null || node.owner) return false;
+        var next = this.officeTerms(county, tier + 1);
+        var cost = next.cost - this.officeTerms(county, tier).cost;
+        if (gameData.funds < cost) return false;
+        gameData.funds -= cost;
+        node.tier = tier + 1;
+        node.rent = next.rent;
+        node.upgraded = this.officeWeek();
+        this.refreshCoverage();
         return true;
+    },
+
+    localOffices: function(fips, owner) {
+        return (gameData.groundOps.nodes || []).filter(function(n) { return n.fips === fips && n.closed == null && (n.owner || null) === (owner || null); });
+    },
+
+    officeReach: function(county) {
+        var origin = Counties.getCountyCentroid(county.fips), reach = {};
+        var padded = String(county.fips).padStart(5, '0');
+        if (!Counties.hasRallyDistanceRatios()) Counties.initializeRallyDistanceRatios();
+        var scale = Counties.getMilesPerPixelRatio(padded.slice(0, 2));
+        if (!origin || !scale) return reach;
+        (COUNTY_BORDERS[padded] || []).forEach(function(id) {
+            var key = Counties.normalizeFips(id), other = Counties.countyData[key];
+            var point = other && Counties.getCountyCentroid(key);
+            if (!point || other.s !== county.s) return;
+            var miles = Counties.getPixelDistance(origin, point) * scale;
+            if (miles <= 45) reach[key] = 0.5 - 0.25 * miles / 45;
+        });
+        return reach;
+    },
+
+    openFieldOffice: function(stateCode, countyFips, rival, tier) {
+        var county = Counties.countyData[Counties.normalizeFips(countyFips)], ops = gameData.groundOps;
+        if (!county || !ops || county.s !== stateCode) return false;
+        tier = tier || 1;
+        if (!this.tiers[tier - 1]) return false;
+        var terms = this.officeTerms(county, tier);
+        if (this.localOffices(county.fips, rival && rival.id).length >= terms.capacity || (rival ? rival.funds : gameData.funds) < terms.cost || (!rival && gameData.energy < 1)) return false;
+        var votes = county.originalV || county.v || {};
+        var support = Math.min(1, Math.max(0, (votes[rival ? rival.party : gameData.selectedParty] || 0) / 100));
+        var organizingBase = Math.min(1, Math.max(0, (support - 0.20) / 0.55));
+        var node = {tier:tier, owner:rival && rival.id, party:rival && rival.party, fips:county.fips, state:stateCode, opened:this.officeWeek(), rent:terms.rent,
+            efficiency:terms.efficiency, volunteerRate:1 + 2 * organizingBase, neighbors:this.officeReach(county)};
+        (ops.nodes || (ops.nodes = [])).push(node);
+        if (rival) rival.funds -= terms.cost;
+        else {
+            gameData.funds -= terms.cost;
+            gameData.energy--;
+            ops.offices[stateCode].count++;
+            Utils.addLog('Opened a field office in ' + county.n + ' for $' + terms.cost.toFixed(2) + 'M.');
+        }
+        this.refreshCoverage();
+        return true;
+    },
+
+    closeFieldOffice: function(node) {
+        if (!node || node.closed != null) return false;
+        node.closed = this.officeWeek();
+        gameData.groundOps.offices[node.state].count--;
+        Utils.addLog('Closed a field office in ' + Counties.countyData[node.fips].n + '.');
+        this.refreshCoverage();
+        return true;
+    },
+
+    rallyMultiplier: function(nodes) {
+        var week = this.officeWeek();
+        var strength = nodes.reduce(function(sum, node) { return sum + GroundOps.maturity(node, week); }, 0);
+        return 1 + Math.min(0.35, 0.18 * strength);
+    },
+
+    recordOfficeRally: function(nodes) {
+        if (!nodes.length) return;
+        var week = this.officeWeek();
+        nodes.forEach(function(node) {
+            var recruits = 2.5 * node.volunteerRate * node.efficiency * GroundOps.maturity(node, week);
+            if (!(node.rallyUntil > week) && !node.owner) {
+                var pools = gameData.groundOps.volunteerPools;
+                pools[node.state] = Math.min(500, pools[node.state] + recruits);
+            }
+            node.rallyUntil = week + 2;
+        });
+        this.refreshCoverage();
+    },
+
+    maturity: function(node, week) {
+        var age = Math.max(0, (node.closed == null ? week : node.closed) - node.opened);
+        var residual = node.closed == null ? 1 : Math.max(0, 0.5 - 0.25 * (week - node.closed));
+        var expansion = node.upgraded === (node.closed == null ? week : node.closed) ? 0.85 : 1;
+        return [0.1, 0.4, 0.65, 1][Math.min(3, age)] * residual * expansion;
+    },
+
+    refreshCoverage: function() {
+        var ops = gameData.groundOps, week = this.officeWeek(), coverage = {};
+        ops.rivalCoverage = {};
+        ops.rivalParties = {};
+        ops.nodeCounts = {};
+        (ops.nodes || []).forEach(function(node) {
+            var key = (node.owner || gameData.candidate.id) + '|' + node.state;
+            if (node.closed == null) ops.nodeCounts[key] = (ops.nodeCounts[key] || 0) + 1;
+            var county = Counties.countyData[node.fips];
+            if (!county) return;
+            var directive = node.owner ? {focus:'balanced'} : GroundOps.directives(county);
+            var tier = GroundOps.tiers[(node.tier || 1) - 1];
+            var output = GroundOps.maturity(node, week) * tier.output * node.efficiency * (0.5 + node.volunteerRate / 4);
+            if (node.owner) ops.rivalParties[node.owner] = node.party;
+            var area = node.owner ? (ops.rivalCoverage[node.owner] || (ops.rivalCoverage[node.owner] = {})) : coverage;
+            function apply(key, weight) {
+                var target = Counties.countyData[key];
+                if (!target) return;
+                var row = area[key] || (area[key] = {reach:0, local:0, spillover:0, persuasion:0, turnout:0, registration:0, cure:0});
+                var local = output * weight / GroundOps.officeTerms(target).capacity;
+                row.reach = Math.min(1, row.reach + local);
+                row[key === node.fips ? 'local' : 'spillover'] += local;
+                row.persuasion += local * (node.rallyUntil > week ? 2 : 1) * (directive.focus === 'persuasion' ? 1.8 : directive.focus === 'balanced' ? 1 : 0.55);
+                row.turnout += local * (directive.focus === 'gotv' ? 1.65 : directive.focus === 'balanced' ? 1 : 0.55) +
+                    (directive.surge && node.closed == null ? 0.08 * weight : 0);
+                row.registration += local * (directive.focus === 'registration' ? 2.5 : 1);
+                if (directive.focus === 'gotv') row.cure += local;
+            }
+            apply(node.fips, 1);
+            var spare = Math.max(0, 1 - (county.regVoters || 20000) / 80000);
+            Object.keys(node.neighbors).forEach(function(key) { apply(key, Math.min(0.5, node.neighbors[key] * (1 + spare))); });
+        });
+        ops.coverage = coverage;
+        if (typeof Electorate !== 'undefined') Electorate.invalidate();
+    },
+
+    processOfficeWeek: function() {
+        var ops = gameData.groundOps, week = this.officeWeek();
+        if (!ops.nodes || ops.lastOfficeWeek === week) return;
+        ops.lastOfficeWeek = week;
+        ops.nodes = ops.nodes.filter(function(node) { return node.closed == null || week - node.closed < 2; });
+        ops.nodes.forEach(function(node) {
+            if (node.closed != null) return;
+            var primary = gameData.primary && gameData.primary.phase === 'primary';
+            var ticket = node.owner && !primary && OpponentAI.getTicket(node.party);
+            var rival = node.owner && (primary ? PrimaryCampaign.actor(node.owner) : ticket && ticket.pres);
+            if (node.owner && (!rival || rival.id !== node.owner)) { node.closed = week; return; }
+            var budget = rival || gameData;
+            var county = Counties.countyData[node.fips];
+            var surge = !rival && GroundOps.directives(county).surge;
+            var upkeep = node.rent * (surge ? 1.65 : 1);
+            if (budget.funds < upkeep) {
+                node.closed = week;
+                if (!rival) ops.offices[node.state].count--;
+                else if (primary) PrimaryCampaign.org(rival, node.state).offices = Math.max(0, PrimaryCampaign.org(rival, node.state).offices - 1);
+                Utils.addLog('Office closed in ' + Counties.countyData[node.fips].n + ' because rent exceeded campaign funds.');
+                return;
+            }
+            budget.funds -= upkeep;
+            var shifts = GroundOps.maturity(node, week) * node.volunteerRate * node.efficiency * (node.rallyUntil > week ? 1.5 : 1);
+            if (rival) {
+                if (primary) PrimaryCampaign.org(rival, node.state).volunteers += 5 * shifts;
+                return;
+            }
+            ops.volunteerPools[node.state] = Math.min(500, ops.volunteerPools[node.state] + 5 * shifts);
+            ops.contactHistory[node.state].cumulativeContacts += Math.round(250 * shifts * GroundOps.tiers[(node.tier || 1) - 1].output) + (surge ? 1800 : 0);
+        });
+        this.refreshCoverage();
+        var bank = ops.bankedTurnout || (ops.bankedTurnout = {});
+        Object.keys(ops.coverage).forEach(function(key) {
+            bank[key] = Math.min(0.045, (bank[key] || 0) + Math.min(1.65, ops.coverage[key].turnout) * 0.006);
+        });
     },
 
     // 2B. HIRE STAFF
     hireFieldStaff: function(stateCode, intensity) {
-        var cost = 0.9 * intensity;
+        var county = Counties.countyData[gameData.selectedCounty];
+        var terms = county && this.officeTerms(county);
+        var cost = 0.9 * intensity * (terms ? terms.staffMultiplier : 1);
         
         if (gameData.funds < cost) return false;
         gameData.funds -= cost;
@@ -121,38 +308,13 @@ var GroundOps = {
         var coverageDelta = (contacts / registeredVoters) * 0.6;
         gameData.groundOps.voterFiles[stateCode].coverage = Math.min(1.0, gameData.groundOps.voterFiles[stateCode].coverage + coverageDelta);
         
-        // Margin shift (Persuadable)
-        var persuadableContacts = contacts * 0.15;
-        var canvassPersuasionRate = 0.055;
-        // Approximation: shift state margin directly based on persuadable contacts vs registered voters
-        var marginShift = (persuadableContacts / registeredVoters) * canvassPersuasionRate * 100; // in percentage points
-        
-        // Apply shift to counties
-        var sign = gameData.selectedParty === 'D' ? 1 : (gameData.selectedParty === 'R' ? -1 : 0);
-        if (sign !== 0 && typeof Counties !== 'undefined') {
-            for (var fips in Counties.countyData) {
-                var county = Counties.countyData[fips];
-                if (county.s === stateCode && county.v) {
-                    var shift = marginShift * sign; // Points to shift towards player
-                    var oppKey = gameData.selectedParty === 'D' ? 'R' : 'D';
-                    var playerKey = gameData.selectedParty;
-                    
-                    if (shift > 0) {
-                        var amount = Math.min(shift, county.v[oppKey] || 0);
-                        county.v[oppKey] = Math.max(0, county.v[oppKey] - amount);
-                        county.v[playerKey] = (county.v[playerKey] || 0) + amount;
-                    } else if (shift < 0) {
-                        var amount = Math.min(-shift, county.v[playerKey] || 0);
-                        county.v[playerKey] = Math.max(0, county.v[playerKey] - amount);
-                        county.v[oppKey] = (county.v[oppKey] || 0) + amount;
-                    }
-                }
-            }
-            if (gameData.states[stateCode]) {
-                Counties.updateStateFromCounties(stateCode);
-            }
+        var county = Counties.countyData[gameData.selectedCounty];
+        if (county && typeof Electorate !== 'undefined') {
+            var issue = (gameData.candidate.priorities || [])[0] || 'economy';
+            Electorate.expose({ countyId:county.fips, stateCode:stateCode, sponsorId:gameData.candidate.id,
+                issueId:issue, type:'issue', exposure:Math.min(0.6, contacts / Math.max(1, county.regVoters || county.p)) });
         }
-        
+
         Utils.addLog("Deployed Canvassers in " + STATES[stateCode].name + ". Made ~" + Math.round(contacts).toLocaleString() + " contacts. (-$" + cost + "M, -1 Energy)");
         return true;
     },
@@ -232,10 +394,12 @@ var GroundOps = {
     },
 
     // Calculate Passive Turnout Bonus from Offices
-    getPassiveOfficeBonus: function(stateCode) {
+    getPassiveOfficeBonus: function(stateCode, county) {
         if (!gameData.groundOps) return 0;
-        var offices = gameData.groundOps.offices[stateCode].count;
-        if (offices === 0) return 0;
+        var ops = gameData.groundOps;
+        var local = county && ops.bankedTurnout && ops.bankedTurnout[county.fips] || 0;
+        var offices = (ops.offices[stateCode].weekOpened || []).length;
+        if (!offices) return local;
         
         var baseBonus = 0;
         if (offices === 1) baseBonus = 0.008;
@@ -256,13 +420,14 @@ var GroundOps = {
             }
         }
         
-        return baseBonus;
+        return baseBonus + local;
     },
 
     // WEEKLY PROCESSING
     processWeekly: function() {
         if (!gameData.groundOps) return;
         
+        this.processOfficeWeek();
         var momentum = gameData.campaignMomentum || 0; // -1.0 to 1.0
         
         for (var code in STATES) {
@@ -279,7 +444,7 @@ var GroundOps = {
             }
             
             // 2. Volunteer Recruitment
-            var offices = gameData.groundOps.offices[code].count;
+            var offices = (gameData.groundOps.offices[code].weekOpened || []).length;
             if (offices > 0) {
                 var baseRecruit = 0;
                 if (offices === 1) baseRecruit = 8;

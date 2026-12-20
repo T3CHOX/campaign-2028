@@ -74,6 +74,8 @@ var Utils = {
     },
 
     addLog: function (message) {
+        gameData.weeklyNewsEvents=gameData.weeklyNewsEvents||[];
+        gameData.weeklyNewsEvents.push(String(message));
         gameData.logs.unshift(message);
         if (gameData.logs.length > 50) gameData.logs.pop();
 
@@ -468,9 +470,10 @@ var Utils = {
         for (var i = 0; i < all.length; i++) {
             var entry = all[i];
             var pct = (pcts && pcts[entry.party]) || 0;
-            var prev = (prevPcts && prevPcts[entry.party]);
-            var delta = (prev !== undefined) ? pct - prev : 0;
-            result.push({ party: entry.party, cand: entry.cand, pct: pct, delta: delta, hasPrevious: prev !== undefined });
+            var prev = prevPcts && prevPcts[entry.party];
+            var hasPrevious = prev !== null && prev !== undefined && Number.isFinite(Number(prev));
+            var delta = hasPrevious ? pct - Number(prev) : 0;
+            result.push({ party: entry.party, cand: entry.cand, pct: pct, delta: delta, hasPrevious: hasPrevious });
         }
         
         result.sort(function (a, b) { return b.pct - a.pct; });
@@ -571,6 +574,30 @@ var Utils = {
         return Math.round(Math.max(0, turnout) * pct / 100);
     },
 
+    buildCandidatePollingFooterHTML: function (target, undecided, party, totalVotes, countyResult) {
+        var isState = typeof STATES !== 'undefined' && !!STATES[target];
+        var showPolls = (isState || target === 'USA') && typeof Polling !== 'undefined';
+        var summary = '';
+        if (totalVotes !== undefined) {
+            summary = '<span class="elec-total-votes">' + Math.round(totalVotes).toLocaleString() +
+                (countyResult ? ' estimated votes' : ' total votes') + '</span>';
+        } else if (undecided > 0.05) {
+            summary = '<span class="cpl-undecided">Undecided: ' + undecided.toFixed(1) + '%</span>';
+        }
+        if (!showPolls && !summary) return '';
+
+        var html = '<div class="cpl-undecided-row">';
+        if (showPolls) {
+            html += '<button type="button" class="cpl-polls-btn" onclick="Polling.openPollsModal(\'' + target + '\')" title="View polling history">' +
+                '<i class="fa-solid fa-square-poll-vertical" aria-hidden="true"></i> Polls</button>';
+        }
+        html += summary + '</div>';
+        if (isState && showPolls && Polling.lastPolledLabel) {
+            html += '<div class="cpl-last-polled">' + Polling.lastPolledLabel(target, party) + '</div>';
+        }
+        return html;
+    },
+
     // Build ranked candidate list HTML for simulator state/county views
     buildCandidateRankedListHTML: function (pcts, prevPcts, targetId) {
         if (!pcts) {
@@ -581,21 +608,7 @@ var Utils = {
             return '<div class="cpl-empty">No candidates.</div>';
         }
 
-        var isCounty = /^\d{1,5}$/.test(String(targetId || ''));
         var html = '';
-        if (isCounty && typeof MichiganModel !== 'undefined' && MichiganModel.isInitialized && (typeof Election === 'undefined' || !Election.isSimulating)) {
-            var normFips = Counties.normalizeFips(targetId);
-            var countyObj = Counties.countyData ? Counties.countyData[normFips] : null;
-            var pred = countyObj ? MichiganModel.getCountyPrediction(countyObj) : null;
-            var accLabel = pred ? (pred.accuracyLabel + (pred.maxErrorPct !== undefined ? ' · ±' + pred.maxErrorPct + '%' : '')) : 'Moderate';
-            html += '<div class="cpl-predictive-banner" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 6px; padding: 6px 10px; margin-bottom: 8px;">' +
-                '<div style="display: flex; justify-content: space-between; align-items: center;">' +
-                    '<span style="font-size: 0.72rem; font-weight: 800; color: #f59e0b; letter-spacing: 0.6px;"><i class="fa-solid fa-chart-line"></i> PREDICTIVE MODEL</span>' +
-                    '<span style="font-size: 0.68rem; color: #fbbf24; background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px;">' + accLabel + '</span>' +
-                '</div>' +
-                '<div style="font-size: 0.68rem; color: #d1d5db; margin-top: 2px;">Model calibrated by state ground operations & polling intelligence</div>' +
-            '</div>';
-        }
         html += '<div class="cpl-list">';
         for (var i = 0; i < candidates.length; i++) {
             var item = candidates[i];
@@ -637,25 +650,7 @@ var Utils = {
         
         var uPct = (pcts && pcts['Undecided'] !== undefined) ? pcts['Undecided'] : 0;
         var tid = targetId || (typeof gameData !== 'undefined' && gameData.selectedState ? gameData.selectedState : 'USA');
-        
-        if (uPct > 0.05) {
-            html += '<div class="cpl-undecided-row" style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 0.85rem; font-weight: 700; color: var(--ink-muted);">';
-            var isStateTarget = typeof STATES !== 'undefined' && STATES[String(tid).toUpperCase()];
-            if (typeof Polling !== 'undefined' && isStateTarget) {
-                html += '<button onpointerdown="Polling.openPollsModal(\'' + tid + '\'); event.stopPropagation();" onclick="Polling.openPollsModal(\'' + tid + '\'); event.stopPropagation();" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #fff; cursor: pointer; border-radius: 4px; padding: 3px 8px; font-size: 0.8em; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;" title="View Polling History" onmouseover="this.style.background=\'rgba(255,255,255,0.22)\';" onmouseout="this.style.background=\'rgba(255,255,255,0.08)\';"><i class="fa-solid fa-square-poll-vertical"></i> Polls</button>';
-            } else if (isCounty) {
-                html += '<span style="font-size: 0.72rem; color: #9ca3af;"><i class="fa-solid fa-check-circle" style="color: #10b981;"></i> Total: 100.0%</span>';
-            } else {
-                html += '<div></div>';
-            }
-            html += '<span style="padding-right: 4px; color: #fbbf24;">Undecided: ' + uPct.toFixed(1) + '%</span></div>';
-        } else if (isCounty) {
-            html += '<div class="cpl-undecided-row" style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 0.72rem; color: #9ca3af;">' +
-                '<span><i class="fa-solid fa-check-circle" style="color: #10b981;"></i> Total Projected</span>' +
-                '<span style="font-weight: 700; color: #10b981;">100.0% Decided</span></div>';
-        }
-        
-        return html;
+        return html + this.buildCandidatePollingFooterHTML(String(tid).toUpperCase(), uPct);
     },
 
     // Build ranked candidate list HTML for election-night state/county detail panels

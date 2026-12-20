@@ -33,7 +33,7 @@ var GroupPolling = {
             model.candidates.forEach(function(c,i){published[c.id]=observed[i];});
             var date=new Date(gameData.currentDate),dateLabel=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
             history.push({week:week,date:dateLabel,moe:100*1.96*Math.sqrt(0.25/n),sampleSize:Math.round(n*designEffect),effectiveSampleSize:n,confidenceLevel:0.95,
-                candidates:model.candidates.map(function(c){return {id:c.id,name:c.name,party:c.party,image:'images/'+c.id+'.jpg'};}),shares:published,undecided:observed[observed.length-1],adjustments:adjustments,
+                candidates:model.candidates.map(function(c){return {id:c.id,name:c.name,party:c.party,image:c.img || 'images/scenario.jpg'};}),shares:published,undecided:observed[observed.length-1],adjustments:adjustments,
                 methodology:'Separate dedicated national subgroup survey. Maximum 95% sampling margin; ACS population uncertainty and nonsampling errors are separate. Estimates for overlapping groups use modeled memberships.'});
         });
     }

@@ -4,10 +4,10 @@
 
 var Debates = {
     SCHEDULE: [
-        { week: 3, type: 'presidential', label: 'Presidential Debate #1' },
-        { week: 7, type: 'vp', label: 'Vice Presidential Debate' },
-        { week: 11, type: 'presidential', label: 'Presidential Debate #2' },
-        { week: 15, type: 'presidential', label: 'Presidential Debate #3' }
+        { week: 12, type: 'presidential', label: 'Presidential Debate #1' },
+        { week: 13, type: 'vp', label: 'Vice Presidential Debate' },
+        { week: 14, type: 'presidential', label: 'Presidential Debate #2' },
+        { week: 16, type: 'presidential', label: 'Presidential Debate #3' }
     ],
 
     debatesHeld: [],
@@ -40,7 +40,8 @@ var Debates = {
     },
 
     resolvePresidentialDebate: function(debateInfo) {
-        var playerScore = this.calculateDebateScore(gameData.candidate, true, false);
+        var debateIssues = this._pickDebateIssues(3);
+        var playerScore = this.calculateDebateScore(gameData.candidate, true, false, null, debateIssues);
 
         // Calculate opponent scores
         var opponents = [];
@@ -51,30 +52,35 @@ var Debates = {
             opponents.push({ cand: gameData.repTicket.pres, party: 'R', ticket: gameData.repTicket });
         }
 
+        var playerQualified=true;
         // Check third-party qualification (need >= 15% national polling)
         if (Utils.isThirdParty(gameData.selectedParty)) {
             var tpPoll = this.getThirdPartyNationalPoll(gameData.selectedParty);
             if (tpPoll < 15) {
                 Utils.addLog('❌ ' + gameData.candidate.name + ' did not qualify for the debate (need 15% national polling, have ' + tpPoll.toFixed(1) + '%)');
                 Utils.showToast('Did not qualify for debate');
-                return;
+                playerQualified=false;
             }
         }
 
+        Object.keys(gameData.thirdTickets||{}).forEach(function(party){var ticket=gameData.thirdTickets[party];if(party!==gameData.selectedParty&&ticket&&ticket.pres&&Debates.getThirdPartyNationalPoll(party)>=15)opponents.push({cand:ticket.pres,party:party,ticket:ticket});});
+        var entries=playerQualified?[{candidate:gameData.candidate,score:playerScore}]:[];
         var bestOpponentScore = -Infinity;
         var bestOpponent = null;
         for (var i = 0; i < opponents.length; i++) {
-            var oppScore = this.calculateDebateScore(opponents[i].cand, false, false, opponents[i].ticket);
+            var oppScore = this.calculateDebateScore(opponents[i].cand, false, false, opponents[i].ticket, debateIssues);
+            entries.push({candidate:opponents[i].cand,score:oppScore});
             if (oppScore > bestOpponentScore) {
                 bestOpponentScore = oppScore;
                 bestOpponent = opponents[i];
             }
         }
 
-        if (!bestOpponent) return;
+        if (!bestOpponent || entries.length<2) return;
+        this.recordResult(debateInfo, entries, debateIssues);
+        if(!playerQualified){Utils.addLog(debateInfo.label+' concluded without '+gameData.candidate.name+'.');return;}
 
         var outcome = this.getDebateOutcome(playerScore, bestOpponentScore);
-        var debateIssues = this._pickDebateIssues(3);
 
         Utils.addLog('🎤 ' + debateInfo.label + ' Result: ' + this.getDebateResultDescription(outcome));
         Utils.addLog('   Topics: ' + debateIssues.map(function(i) { return i.name; }).join(', '));
@@ -97,7 +103,8 @@ var Debates = {
     resolveVPDebate: function(debateInfo) {
         if (!gameData.vp) return;
 
-        var playerVPScore = this.calculateDebateScore(gameData.vp, true, true);
+        var debateIssues = this._pickDebateIssues(3);
+        var playerVPScore = this.calculateDebateScore(gameData.vp, true, true, null, debateIssues);
 
         // Find opponent VP
         var opponentVP = null;
@@ -112,9 +119,9 @@ var Debates = {
 
         if (!opponentVP) return;
 
-        var opponentVPScore = this.calculateDebateScore(opponentVP, false, true, opponentTicket);
+        var opponentVPScore = this.calculateDebateScore(opponentVP, false, true, opponentTicket, debateIssues);
         var outcome = this.getDebateOutcome(playerVPScore, opponentVPScore);
-        var debateIssues = this._pickDebateIssues(3);
+        this.recordResult(debateInfo, [{candidate:gameData.vp,score:playerVPScore},{candidate:opponentVP,score:opponentVPScore}], debateIssues);
 
         Utils.addLog('🎤 ' + debateInfo.label + ' Result: ' + this.getDebateResultDescription(outcome));
         Utils.addLog('   ' + gameData.vp.name + ': ' + playerVPScore.toFixed(1) + ' vs ' + opponentVP.name + ': ' + opponentVPScore.toFixed(1));
@@ -123,7 +130,7 @@ var Debates = {
         this.applyDebateEffects(outcome, 'vp', debateIssues);
     },
 
-    calculateDebateScore: function(candidate, isPlayer, isVP, ticket) {
+    calculateDebateScore: function(candidate, isPlayer, isVP, ticket, topics) {
         if (!candidate) return 0;
 
         var skill = candidate.debateSkill || 5;
@@ -155,7 +162,8 @@ var Debates = {
         }
 
         // Issue position score — 3 random issues
-        var issues = this._pickDebateIssues(3);
+        var issues = topics || this._pickDebateIssues(3);
+        if (isPlayer && gameData.debatePrepBuff && issues.some(function(i){return i.id===(gameData.debateFocus||'economy');})) score += 1;
         var positionScore = 0;
         var candidatePositions = (IssueModel.candidate(candidate.id) || candidate).issuePositions || {};
         for (var i = 0; i < issues.length; i++) {
@@ -288,4 +296,32 @@ var Debates = {
         var shuffled = Utils.shuffleArray(issueSource.slice());
         return shuffled.slice(0, count);
     }
+};
+
+// Projected scenario dates, not officially announced debates.
+Debates.PRIMARY_SCHEDULE=[{date:'2027-10-20',party:'D'},{date:'2027-11-03',party:'R'},{date:'2027-12-08',party:'D'},{date:'2027-12-15',party:'R'},{date:'2028-01-12',party:'D'},{date:'2028-01-19',party:'R'},{date:'2028-02-16',party:'D'},{date:'2028-02-23',party:'R'},{date:'2028-03-15',party:'D'},{date:'2028-03-22',party:'R'}];
+Debates.upcoming=function(){
+    var date=gameData.currentDate instanceof Date?gameData.currentDate:new Date(gameData.currentDate),day=isFinite(date.getTime())?date.toISOString().slice(0,10):'2027-09-06';
+    if(typeof PrimaryNative!=='undefined'&&PrimaryNative.active()){var party=gameData.primary.playerParty;return this.PRIMARY_SCHEDULE.filter(function(d){return d.party===party&&d.date>day;}).map(function(d){return {date:d.date,label:(d.party==='D'?'Democratic':'Republican')+' primary debate'};});}
+    var start=new Date('2028-07-04T12:00:00');return this.SCHEDULE.map(function(d){var x=new Date(start.getTime()+d.week*604800000);return {date:x.toISOString().slice(0,10),label:d.label};}).filter(function(d){return d.date>day;});
+};
+Debates.openPrep=function(){
+    var modal=document.getElementById('debate-prep-panel');if(!modal){modal=document.createElement('div');modal.id='debate-prep-panel';modal.className='modal hidden';document.body.appendChild(modal);}
+    var issues=typeof CORE_ISSUES!=='undefined'?CORE_ISSUES:[],selected=gameData.debateFocus||'economy';
+    var options=issues.map(function(i){return '<option value="'+i.id+'"'+(i.id===selected?' selected':'')+'>'+i.name+'</option>';}).join('');
+    var dates=this.upcoming().slice(0,5).map(function(d){return '<li><strong>'+d.date+'</strong> — '+d.label+'</li>';}).join('')||'<li>No remaining scheduled debates.</li>';
+    modal.innerHTML='<div class="debate-panel" role="dialog" aria-modal="true" aria-labelledby="debate-panel-title"><button class="debate-close" aria-label="Close debate preparation" onclick="Debates.closePrep()">&times;</button><p class="debate-kicker">CAMPAIGN STRATEGY</p><h2 id="debate-panel-title">Debate preparation</h2><p>Choose a focus for your next debate. It stays in place until you change it. Preparation improves your performance, with an extra benefit if your focus is discussed.</p><label for="debate-focus">Preparation focus</label><select id="debate-focus" onchange="Debates.setFocus(this.value)">'+options+'</select><p>Preparation: '+(gameData.debatePrepBuff?'Ready for the next debate':'Not yet completed')+'</p><button class="debate-session" onclick="Debates.queuePrep()">Queue prep session · 2 energy</button><h3>Upcoming debates</h3><p class="debate-note">Scenario schedule; dates are projections.</p><ul>'+dates+'</ul></div>';modal.classList.remove('hidden');
+};
+Debates.closePrep=function(){var modal=document.getElementById('debate-prep-panel');if(modal)modal.classList.add('hidden');};
+Debates.setFocus=function(id){gameData.debateFocus=id;};
+Debates.queuePrep=function(){
+    if(gameData.energy<2)return Utils.showToast('Need 2 energy for debate prep!');
+    if(gameData.debatePrepBuff||(gameData.pendingActions||[]).some(function(a){return a.type==='DEBATE_PREP';}))return Utils.showToast('A prep session is already ready or queued.');
+    if(Persuasion.queueAction({type:'DEBATE_PREP',state:gameData.selectedState,cost:{funds:0,energy:2}})){Utils.addLog('Debate preparation queued, focusing on '+(gameData.debateFocus||'economy')+'.');this.closePrep();Utils.showToast('Debate prep queued');}
+};
+Debates.recordResult=function(info,entries,topics){
+    if(!entries.length)return;var max=Math.max.apply(null,entries.map(function(e){return e.score;})),weights=entries.map(function(e){return Math.exp((e.score-max)/2);}),total=weights.reduce(function(a,b){return a+b;},0);
+    var rows=entries.map(function(e,i){return {id:e.candidate.id,name:e.candidate.name,score:e.score,poll:100*weights[i]/total};}).sort(function(a,b){return b.poll-a.poll;});
+    var record={date:info.date||gameData.currentDate.toISOString().slice(0,10),week:info.week===undefined?gameData.currentWeek:info.week,label:info.label,results:rows,topics:(topics||[]).map(function(i){return i.name;})};gameData.debateResults=gameData.debateResults||[];gameData.debateResults.push(record);
+    if(typeof Favorability!=='undefined')rows.forEach(function(row){var delta=(row.poll-100/rows.length)*0.025;Favorability.change(row.id,delta,{recognition:1.2,impression:delta>0.1?'positive':delta< -0.1?'negative':'neutral'});});
 };

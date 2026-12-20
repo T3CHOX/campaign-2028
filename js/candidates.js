@@ -63,6 +63,119 @@ function _normalizeCandidateGroupEffects(candidate) {
 }
 
 const CANDIDATES = [
+    // 2028 scenario profiles: coalition sizes and ratings are modeled assumptions.
+    {
+        id: "el_sayed", name: "Abdul El-Sayed", party: "D", factionId: "activist_left", homeState: "MI",
+        position: "U.S. Senator from Michigan", funds: 39, stamina: 8, charisma: 1.35, debateSkill: 8, scandalResistance: 0.68, primaryBaseAffinity: 0.13,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Abdul_El-Sayed.jpg?width=400",
+        desc: "A physician and former Detroit health director, El-Sayed brings a public-health lens to a progressive economic campaign centered on universal health care, workers and younger voters. His criticism of Israeli policy can build antiwar support but also creates friction with some Jewish voters and pro-Israel Democrats. His task is to turn activist intensity into a broader national coalition.",
+        buff: "Public Health Organizer", debuff: "Foreign-Policy Divisions",
+        groupEffects: { youth: {support: 3, turnout: 3}, progressives: {support: 3, turnout: 2}, muslim: {support: 3, turnout: 2}, jewish: {support: -1, turnout: 0}, centrists: {support: -1, turnout: 0} },
+        regionalSpillover: ["WI", "OH", "PA"], regionalSpilloverBoost: 0.6
+    },
+    {
+        id: "rob_sand", name: "Rob Sand", party: "D", factionId: "pragmatic_moderate", homeState: "IA",
+        position: "Governor of Iowa", funds: 36, stamina: 8, charisma: 1.2, debateSkill: 7, scandalResistance: 0.75, primaryBaseAffinity: 0.11,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Rob_Sand_campaign_headshot_%28cropped_1%29.jpg?width=400",
+        desc: "The former Iowa auditor and corruption prosecutor brings a practical, small-town style to a national campaign. Regular county visits and an emphasis on farm incomes, accountability and rural services give him an opening with rural Democrats and independent-minded Midwestern voters. His challenge is building national recognition and excitement among the progressive base.",
+        buff: "Rural Organizer", debuff: "Limited National Profile",
+        groupEffects: { rural: {support: 2.5, turnout: 2}, farmers: {support: 3, turnout: 1.5}, centrists: {support: 2, turnout: 0.5}, progressives: {support: -1, turnout: -0.5} },
+        regionalSpillover: ["MN", "WI", "NE", "MO", "IL"], regionalSpilloverBoost: 0.65
+    },
+    {
+        id: "scott_colom", name: "Scott Colom", party: "D", factionId: "pragmatic_moderate", homeState: "MS",
+        position: "U.S. Senator from Mississippi", funds: 32, stamina: 8, charisma: 1.2, debateSkill: 7, scandalResistance: 0.75, primaryBaseAffinity: 0.10,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Scott_Colom.png?width=400",
+        desc: "The former prosecutor and Mississippi district attorney campaigns on health care, affordability and practical justice reform. His Southern organizing and historic Senate victory offer a path to mobilize Black communities and infrequent voters, including in the Black Belt. The campaign must still establish his name and policy credentials outside the South.",
+        buff: "Black Belt Organizer", debuff: "Low National Name ID",
+        groupEffects: { black: {support: 2.5, turnout: 3}, youth: {support: 1, turnout: 1.5}, rural: {support: 1, turnout: 1} },
+        regionalTurnout: {states: ["MS","AL","GA","LA","SC","NC","TN","AR"], group: "black", maxBonus: 0.035}, firstTimeRegistration: {base: 0.18, southern: 0.30},
+        regionalSpillover: ["AL", "LA", "TN", "AR"], regionalSpilloverBoost: 0.6
+    },
+    {
+        id: "david_crowley", name: "David Crowley", party: "D", factionId: "mainstream_liberal", homeState: "WI",
+        position: "Governor of Wisconsin", funds: 36, stamina: 8, charisma: 1.25, debateSkill: 7, scandalResistance: 0.7, primaryBaseAffinity: 0.10,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/David_Crowley.jpg?width=400",
+        desc: "A former Milwaukee County executive and state legislator, Crowley presents himself as a pragmatic problem solver with roots in community organizing. His record on public health, local government and economic opportunity can help energize Milwaukee and reach younger Great Lakes voters. He must translate a local governing record into a national argument and persuade skeptical rural voters.",
+        buff: "Great Lakes Coalition", debuff: "Limited National Profile",
+        groupEffects: { black: {support: 2, turnout: 2}, youth: {support: 1.5, turnout: 1.5}, urban: {support: 1.5, turnout: 1}, rural: {support: -0.5, turnout: 0} },
+        regionalSpillover: ["MI", "IL", "MN", "IA"], regionalSpilloverBoost: 0.6
+    },
+    {
+        id: "van_hollen", name: "Chris Van Hollen", party: "D", factionId: "mainstream_liberal", homeState: "MD",
+        position: "U.S. Senator from Maryland", funds: 43, stamina: 7, charisma: 1.05, debateSkill: 7, scandalResistance: 0.76, primaryBaseAffinity: 0.11,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Chris_Van_Hollen_official_portrait_115th_Congress.jpg?width=400",
+        desc: "A veteran Maryland senator, Van Hollen combines an institutional Democratic record on health care, climate and economic opportunity with vocal scrutiny of U.S. support for the war in Gaza. He can appeal to suburban liberals and voters prioritizing human rights, but his comparatively low national profile and policy-heavy style may limit his early momentum.",
+        buff: "Legislative Experience", debuff: "Lower National Recognition",
+        groupEffects: { college: {support: 1.5, turnout: 0.5}, suburban: {support: 1.5, turnout: 0.5}, progressives: {support: 1, turnout: 0.5} },
+        regionalSpillover: ["VA", "DC", "DE", "PA"], regionalSpilloverBoost: 0.45
+    },
+    {
+        id: "hakeem_jeffries", name: "Hakeem Jeffries", party: "D", factionId: "mainstream_liberal", homeState: "NY",
+        position: "Speaker of the U.S. House", funds: 72, stamina: 8, charisma: 1.2, debateSkill: 8, scandalResistance: 0.72, primaryBaseAffinity: 0.16,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Hakeem_Jeffries_portrait_%28116th_Congress%29.jpg?width=400",
+        desc: "The House Democratic leader brings a national donor network, a deep caucus operation and experience unifying a diverse party. His institutional approach can reassure establishment voters, but some progressive and younger activists see him as too cautious. His campaign must convert leadership stature into enthusiasm without alienating the party's left.",
+        buff: "Caucus Network", debuff: "Progressive Friction",
+        groupEffects: { black: {support: 1.5, turnout: 1}, urban: {support: 1, turnout: 0.5}, youth: {support: -1.5, turnout: -2}, progressives: {support: -2, turnout: -1.5} },
+        regionalSpillover: ["NJ", "CT", "PA"], regionalSpilloverBoost: 0.5
+    },
+    {
+        id: "jamie_davis", name: "Jamie Davis", party: "D", factionId: "pragmatic_moderate", homeState: "LA",
+        position: "Louisiana Farmer and 2026 U.S. Senate Candidate", funds: 22, stamina: 7, charisma: 1.12, debateSkill: 6, scandalResistance: 0.7, primaryBaseAffinity: 0.07,
+        img: "https://jamieforlouisiana.com/assets/runoff/cornfield-portrait.jpg",
+        desc: "A third-generation Tensas Parish farmer and small-business owner, Davis connects rural economic development with health care, education and lower living costs. His roots in the Louisiana Delta offer an organizing story for rural and Black voters, though a presidential campaign would need to build a national network from a much smaller starting base.",
+        buff: "Delta Roots", debuff: "Low National Name ID",
+        groupEffects: { black: {support: 2, turnout: 2.5}, rural: {support: 2, turnout: 2}, farmers: {support: 3, turnout: 1.5}, youth: {support: 0.5, turnout: 1} },
+        regionalTurnout: {states: ["LA","MS","AR","AL","GA","TN"], group: "black", maxBonus: 0.025}, firstTimeRegistration: {base: 0.15, southern: 0.25},
+        regionalSpillover: ["MS", "AR", "TX"], regionalSpilloverBoost: 0.55
+    },
+    {
+        id: "dan_osborn", name: "Dan Osborn", party: "I", factionId: "unaligned_center", homeState: "NE",
+        position: "Independent Nebraska U.S. Senate Candidate (2024 and 2026)", funds: 32, stamina: 8, charisma: 1.15, debateSkill: 7, scandalResistance: 0.7, primaryBaseAffinity: 0.10,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Osborn_Headshot_1_%28cropped%29.jpg?width=400",
+        desc: "A Navy veteran, mechanic and union leader, Osborn runs as a working-class independent skeptical of both parties and corporate influence. He combines strong labor support with a moderate, pragmatic approach on other issues, including border enforcement and reproductive freedom. His challenge is building ballot access and a durable national organization outside Nebraska.",
+        buff: "Working-Class Independent", debuff: "Ballot Access Hurdles",
+        siphonFromMajorParties: { D: 0.03, R: 0.03 },
+        groupEffects: { union: {support: 3, turnout: 2}, bluecollar: {support: 3, turnout: 2}, rural: {support: 1.5, turnout: 1}, centrists: {support: 2.5, turnout: 1} },
+        regionalSpillover: ["IA", "KS", "SD", "MO"], regionalSpilloverBoost: 0.5
+    },
+    {
+        id: "mary_peltola", name: "Mary Peltola", party: "D", factionId: "pragmatic_moderate", homeState: "AK",
+        position: "U.S. Senator from Alaska", funds: 40, stamina: 8, charisma: 1.25, debateSkill: 7, scandalResistance: 0.74, primaryBaseAffinity: 0.11,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Mary_Peltola_Congressional_Member_Portrait.jpg?width=400",
+        desc: "The former Alaska representative centers her campaign on fish, family and freedom. An Alaska Native leader and defender of reproductive rights, she also supports oil and gas development and emphasizes rural economic needs. That independent record can attract cross-party voters but creates disagreements with some national environmental activists.",
+        buff: "Rural Alaska Coalition", debuff: "Energy Policy Tensions",
+        groupEffects: { native: {support: 3, turnout: 2.5}, rural: {support: 2, turnout: 1}, centrists: {support: 1.5, turnout: 0.5}, progressives: {support: -1, turnout: -0.5} },
+        regionalSpillover: ["WA", "MT"], regionalSpilloverBoost: 0.25
+    },
+    {
+        id: "angie_nixon", name: "Angie Nixon", party: "D", factionId: "activist_left", homeState: "FL",
+        position: "Former Florida State Representative and 2026 U.S. Senate Candidate", funds: 31, stamina: 9, charisma: 1.35, debateSkill: 7, scandalResistance: 0.68, primaryBaseAffinity: 0.10,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Angie_Nixon_official_portrait_2022_%28cropped%29.jpg?width=400",
+        desc: "The Jacksonville organizer and former state representative campaigns for Medicare for All, housing affordability and stronger labor protections. Her grassroots style can mobilize Black communities, progressives and voters new to politics, especially in the South. She faces resistance from some moderates and must expand her coalition beyond a committed activist base.",
+        buff: "Grassroots Mobilizer", debuff: "Moderate Resistance",
+        groupEffects: { black: {support: 2, turnout: 3}, youth: {support: 2.5, turnout: 3}, progressives: {support: 3, turnout: 2}, union: {support: 1.5, turnout: 1}, centrists: {support: -1.5, turnout: -0.5} },
+        regionalTurnout: {states: ["FL","GA","AL","MS","SC","NC","LA"], group: "black", maxBonus: 0.03}, firstTimeRegistration: {base: 0.20, southern: 0.28},
+        regionalSpillover: ["GA", "SC", "AL"], regionalSpilloverBoost: 0.5
+    },
+    {
+        id: "byron_donalds", name: "Byron Donalds", party: "R", factionId: "america_first_conservative", homeState: "FL",
+        position: "Governor of Florida", funds: 63, stamina: 8, charisma: 1.3, debateSkill: 7, scandalResistance: 0.62, primaryBaseAffinity: 0.13,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Byron_Donalds_portrait_%28118th_Congress%29.jpg?width=400",
+        desc: "The Florida governor and former congressman brings a Trump-aligned conservative message focused on taxes, immigration enforcement, school choice and energy. He can energize the Republican activist base and draw national media attention, while his close association with movement politics may limit his appeal among some suburban moderates.",
+        buff: "Movement Communicator", debuff: "Suburban Resistance",
+        groupEffects: { maga: {support: 3, turnout: 2}, evangelical: {support: 1.5, turnout: 1}, smallbusiness: {support: 1.5, turnout: 0.5}, centrists: {support: -1.5, turnout: -0.5} },
+        regionalSpillover: ["GA", "SC", "AL"], regionalSpilloverBoost: 0.5
+    },
+    {
+        id: "chris_christie", name: "Chris Christie", party: "R", factionId: "compassionate_conservative", eraProfile: "repudiating", homeState: "NJ",
+        position: "Former Governor of New Jersey (2010–2018)", funds: 43, stamina: 7, charisma: 1.15, debateSkill: 9, scandalResistance: 0.55, primaryBaseAffinity: 0.09,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Chris_Christie_headshot.jpg?width=400",
+        desc: "The former New Jersey governor is a combative debater with a record of criticizing Donald Trump and appealing to some Northeastern and suburban Republicans. His confrontational style may reconnect with anti-Trump conservatives and independents, but his break with Trump makes a Republican primary coalition difficult.",
+        buff: "Northeast Republican", debuff: "MAGA Opposition",
+        groupEffects: { centrists: {support: 2, turnout: 0.5}, suburban: {support: 1.5, turnout: 0.5}, college: {support: 1, turnout: 0}, maga: {support: -3, turnout: -2} },
+        regionalSpillover: ["NY", "PA", "CT", "NH", "MA", "ME"], regionalSpilloverBoost: 0.7
+    },
     {
         id: "harris",
         name: "Kamala Harris",
@@ -1095,6 +1208,18 @@ for (var vi = 0; vi < VPS.length; vi++) {
 }
 /* ---- CANDIDATE ISSUE POSITIONS (-10 = far left, +10 = far right) ---- */
 const CANDIDATE_POSITIONS = {
+    el_sayed: {guns:-7,abortion:-8,healthcare:-9,immigration:-5,climate:-8,taxation:-7,trade:-3,minwage:-8,labor:-8,lgbtq:-8,criminal:-6,drugpricing:-8,energy:-7,foreign:-5,military:-3,israel:-7,govspend:-6,electionreform:-6,scotus:-6,economy:-6},
+    rob_sand: {guns:-2,abortion:-5,healthcare:-4,immigration:-2,climate:-4,taxation:-3,trade:-1,minwage:-5,labor:-4,lgbtq:-4,criminal:-2,drugpricing:-5,energy:-3,foreign:-1,military:0,israel:0,govspend:-2,electionreform:-4,scotus:-3,economy:-3},
+    scott_colom: {guns:-3,abortion:-4,healthcare:-5,immigration:-2,climate:-3,taxation:-4,trade:-2,minwage:-4,labor:-4,lgbtq:-4,criminal:-4,drugpricing:-5,energy:-2,foreign:-1,military:1,israel:0,govspend:-3,electionreform:-4,scotus:-3,economy:-4},
+    david_crowley: {guns:-5,abortion:-6,healthcare:-5,immigration:-3,climate:-5,taxation:-4,trade:-1,minwage:-5,labor:-5,lgbtq:-6,criminal:-3,drugpricing:-5,energy:-4,foreign:-1,military:0,israel:0,govspend:-4,electionreform:-5,scotus:-4,economy:-4},
+    van_hollen: {guns:-6,abortion:-7,healthcare:-6,immigration:-4,climate:-7,taxation:-5,trade:-1,minwage:-5,labor:-5,lgbtq:-7,criminal:-4,drugpricing:-6,energy:-6,foreign:-3,military:-1,israel:-4,govspend:-4,electionreform:-5,scotus:-5,economy:-4},
+    hakeem_jeffries: {guns:-6,abortion:-7,healthcare:-5,immigration:-3,climate:-5,taxation:-4,trade:-1,minwage:-5,labor:-5,lgbtq:-6,criminal:-4,drugpricing:-6,energy:-4,foreign:-1,military:1,israel:3,govspend:-3,electionreform:-5,scotus:-4,economy:-3},
+    jamie_davis: {guns:-2,abortion:-3,healthcare:-5,immigration:-2,climate:-3,taxation:-4,trade:-2,minwage:-6,labor:-4,lgbtq:-3,criminal:-2,drugpricing:-5,energy:-2,foreign:0,military:0,israel:0,govspend:-3,electionreform:-5,scotus:-3,economy:-4},
+    dan_osborn: {guns:2,abortion:-3,healthcare:-4,immigration:1,climate:-2,taxation:-2,trade:-2,minwage:-4,labor:-7,lgbtq:-2,criminal:0,drugpricing:-5,energy:-1,foreign:-3,military:0,israel:0,govspend:1,electionreform:-4,scotus:-1,economy:-3},
+    mary_peltola: {guns:1,abortion:-6,healthcare:-4,immigration:-2,climate:-2,taxation:-2,trade:-1,minwage:-4,labor:-4,lgbtq:-4,criminal:-2,drugpricing:-5,energy:3,foreign:0,military:1,israel:1,govspend:-2,electionreform:-3,scotus:-2,economy:-2},
+    angie_nixon: {guns:-7,abortion:-8,healthcare:-9,immigration:-6,climate:-7,taxation:-7,trade:-3,minwage:-8,labor:-8,lgbtq:-8,criminal:-6,drugpricing:-8,energy:-6,foreign:-5,military:-4,israel:-5,govspend:-7,electionreform:-7,scotus:-6,economy:-7},
+    byron_donalds: {guns:8,abortion:7,healthcare:6,immigration:8,climate:6,taxation:8,trade:4,minwage:5,labor:6,lgbtq:6,criminal:7,drugpricing:2,energy:8,foreign:5,military:6,israel:7,govspend:8,electionreform:6,scotus:7,economy:7},
+    chris_christie: {guns:3,abortion:5,healthcare:4,immigration:3,climate:2,taxation:6,trade:3,minwage:3,labor:4,lgbtq:1,criminal:6,drugpricing:1,energy:4,foreign:5,military:6,israel:6,govspend:6,electionreform:0,scotus:5,economy:5},
     harris: {
         guns: -6, abortion: -7, healthcare: -5, immigration: -4, climate: -6,
         taxation: -4, trade: -2, minwage: -5, labor: -5, lgbtq: -7,

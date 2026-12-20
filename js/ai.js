@@ -252,9 +252,7 @@ var OpponentAI = {
                 }
             }
             if (!action && funds>=1.8 && energy>=1 && gameData.groundOps) {
-                ticket.pres.funds-=1.8;energy--;
-                this.runStrategicField(opponentParty,state);
-                action={type:'ground_op',state:state};
+                if (this.runStrategicField(opponentParty,state)) { energy--; action={type:'ground_op',state:state}; }
             }
             if (!action) {
                 ticket.pres.funds=funds+3;energy--;
@@ -311,16 +309,8 @@ var OpponentAI = {
     },
 
     runStrategicField: function(party,state) {
-        var key=party+'_'+state;
-        gameData.aiFieldOffices=gameData.aiFieldOffices||{};
-        gameData.aiFieldOffices[key]=(gameData.aiFieldOffices[key]||0)+1;
-        Object.keys(Counties.countyData).forEach(function(fips){
-            var county=Counties.countyData[fips];
-            if(county.s!==state)return;
-            county.partyMobilization=county.partyMobilization||{};
-            county.partyMobilization[party]=Math.min(0.04,(county.partyMobilization[party]||0)+0.002);
-        });
-        Electorate.invalidate();
+        var ticket = this.getTicket(party);
+        return !!(ticket && ticket.pres && GroundOps.openFieldOffice(state, this.pickPriorityCounty(state, party), ticket.pres));
     },
 
     meetStrategicEndorser: function(party) {
@@ -622,9 +612,7 @@ var OpponentAI = {
         }
 
         if (action.type === 'ground_op') {
-            if (typeof GroundOps !== 'undefined') {
-                GroundOps.openFieldOffice(action.state, party);
-            }
+            if (!this.runStrategicField(party, action.state)) return;
             var goPres = party === 'D' ? gameData.demTicket.pres : gameData.repTicket.pres;
             if (goPres) {
                 Utils.addLog('OPPONENT UPDATE: ' + goPres.name + ' expanded ground operations in ' + s.name);

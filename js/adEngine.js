@@ -58,7 +58,7 @@ var AdEngine = {
         if(!options.batch && !options.silent) {
             this.refresh();
         }
-        Utils.addLog(sponsor.name+' bought '+ad.durationWeeks+' week(s) of '+ad.type+' ads'+(target?' targeting '+target.name:'')+(ad.issueId?' on '+IssueModel.getIssue(ad.issueId).name:'')+' ($'+quote.cost.toFixed(2)+'M).');
+        Utils.addLog(sponsor.name+' bought '+ad.durationWeeks+' week(s) of '+ad.channel+' '+ad.type+' ads'+(target?' targeting '+target.name:'')+(ad.issueId?' on '+IssueModel.getIssue(ad.issueId).name:'')+(ad.stateCode&&STATES[ad.stateCode]?' in '+STATES[ad.stateCode].name:ad.marketId&&MEDIA_MARKETS[ad.marketId]?' in the '+MEDIA_MARKETS[ad.marketId].label+' market':'')+' ('+String.fromCharCode(36)+quote.cost.toFixed(2)+'M).');
         return {ok:true,cost:quote.cost,id:ad.id};
     },
     counties:function(ad){

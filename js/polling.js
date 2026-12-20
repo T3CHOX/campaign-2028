@@ -43,6 +43,9 @@ var Polling = {
     },
     
     initBaseline: function() {
+        var isPrimary = (typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active()) ||
+                        (typeof PrimaryCampaign !== 'undefined' && PrimaryCampaign.state && PrimaryCampaign.state() && PrimaryCampaign.state().phase === 'primary');
+
         // Ensure state fundamentals prior is synced with starting candidate baseline
         if (typeof updateStateFundamentals === 'function') {
             updateStateFundamentals();
@@ -58,11 +61,64 @@ var Polling = {
         gameData.pollingAverages['USA'] = null;
         gameData.weeklyAverageHistory['USA'] = [];
 
-        // Keep one pre-campaign snapshot plus the launch-week snapshot. The
-        // weekly series is the historical record; it is not regenerated when
-        // a later week is opened.
         var preWeeks = [-1, 0];
         gameData.pollingGeneratedWeeks = [-1, 0];
+
+        if (isPrimary) {
+            var pState = PrimaryCampaign.state();
+            var parties = (pState && pState.parties) ? Object.keys(pState.parties) : ['D', 'R'];
+
+            // Simulate pre-campaign and launch weeks for primary
+            for (var wi = 0; wi < preWeeks.length; wi++) {
+                var simWeek = preWeeks[wi];
+                this.generatePrimaryPollsForWeek(simWeek, false);
+                this.calculatePrimaryAveragesForWeek(simWeek);
+            }
+
+            // Fallback baseline for EVERY state and national target so no state starts empty
+            var allTargets = ['USA'].concat(Object.keys(STATES));
+            for (var pIdx = 0; pIdx < parties.length; pIdx++) {
+                var party = parties[pIdx];
+                var roster = PrimaryCampaign.roster(party, true);
+                if (!roster.length) continue;
+
+                for (var ti = 0; ti < allTargets.length; ti++) {
+                    var target = allTargets[ti];
+                    var isNat = (target === 'USA');
+                    var targetPolls = gameData.pollingHistory[target] || [];
+                    var hasPartyPoll = targetPolls.some(function(p){ return p.party === party; });
+
+                    if (!hasPartyPoll) {
+                        var trueDist = (typeof PrimaryNative !== 'undefined') ? PrimaryNative.live(isNat ? null : target, party) : null;
+                        if (trueDist) {
+                            var baselinePollster = { name: "State Survey", rating: 3.5, frequency: 30 };
+                            var sampleSize = isNat ? (1200 + Math.floor(Math.random() * 400)) : (550 + Math.floor(Math.random() * 300));
+                            var pollShares = this.simulatePrimaryPollShares(trueDist, party, baselinePollster, target, sampleSize, 'RV');
+
+                            gameData.pollingHistory[target] = gameData.pollingHistory[target] || [];
+                            gameData.pollingHistory[target].push({
+                                week: 0,
+                                date: this._randomDateInWeek(0),
+                                pollster: isNat ? "National Baseline Consensus" : (STATES[target] ? STATES[target].name + " Baseline Poll" : "State Baseline Poll"),
+                                pollsterRating: 3.5,
+                                sampleSize: sampleSize,
+                                sampleType: 'RV',
+                                lvModel: 'Registered Voters',
+                                party: party,
+                                poll: pollShares,
+                                isNational: isNat
+                            });
+                        }
+                    }
+                }
+            }
+
+            // Finalize Week 0 averages snapshot
+            this.calculatePrimaryAveragesForWeek(0);
+            return;
+        }
+
+        // --- General Election Baseline ---
         for (var wi = 0; wi < preWeeks.length; wi++) {
             var simWeek = preWeeks[wi];
             this.generatePollsForWeek(simWeek, false);
@@ -120,9 +176,30 @@ var Polling = {
         var start = this._campaignStartDate();
         var weekMs = week * 7 * 24 * 60 * 60 * 1000;
         var dayOffset = Math.floor(Math.random() * 6);
-        var d = new Date(start.getTime() + weekMs + dayOffset * 24 * 60 * 60 * 1000);
+        // A weekly publication is available on the simulation date. Date its
+        // component surveys within the preceding week, not in the future.
+        var d = new Date(start.getTime() + weekMs + (dayOffset - 6) * 24 * 60 * 60 * 1000);
         var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+    },
+
+    lastPolledLabel: function(target, party) {
+        var county = typeof Counties !== 'undefined' && Counties.countyData && Counties.countyData[Counties.normalizeFips(String(target || ''))];
+        if(county) target=county.s;
+        target = target || 'USA';
+        var records=(gameData.pollingHistory && gameData.pollingHistory[target]) || [];
+        var now=gameData.currentDate instanceof Date ? gameData.currentDate : new Date(gameData.currentDate);
+        var cutoff=isNaN(now.getTime()) ? Infinity : new Date(now.getFullYear(),now.getMonth(),now.getDate(),23,59,59).getTime();
+        var last=0;
+        records.forEach(function(poll){
+            if(party ? poll.party!==party : !!poll.party) return;
+            var when=new Date(poll.date).getTime();
+            if(isFinite(when) && when<=cutoff && when>last)last=when;
+        });
+        var prefix=county?'State last polled':'Last polled';
+        if(!last)return county?'No state poll yet':'No polls yet';
+        var date=new Date(last);
+        return prefix+' on '+(date.getMonth()+1)+'/'+date.getDate();
     },
 
     // Every chart snapshot is dated to the first day of its simulation week.
@@ -157,6 +234,19 @@ var Polling = {
         gameData.pollingGeneratedWeeks = gameData.pollingGeneratedWeeks
             .map(function(week) { return Number(week); })
             .filter(function(week) { return isFinite(week); });
+
+        var isPrimary = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
+        if (isPrimary) {
+            for (var week = 1; week <= throughWeek; week++) {
+                var generated = gameData.pollingGeneratedWeeks.indexOf(week) !== -1;
+                if (generated) continue;
+                this.generatePrimaryPollsForWeek(week, !!logCurrentWeek && week === throughWeek);
+                this.calculatePrimaryAveragesForWeek(week);
+                gameData.pollingGeneratedWeeks.push(week);
+            }
+            gameData.pollingGeneratedWeeks.sort(function(a, b) { return a - b; });
+            return;
+        }
 
         var targets = Object.keys(STATES).concat(['USA']);
         for (var week = 1; week <= throughWeek; week++) {
@@ -202,11 +292,12 @@ var Polling = {
             var c = contests.find(function(entry) { return entry.state === stateCode; });
             if (c) {
                 if (c.status === 'complete') {
-                    return Math.max(0, Math.min(100, freq * 0.015));
+                    return 0; // Completed contest receives NO MORE POLLS
                 }
                 var curDate = (typeof gameData !== 'undefined' && gameData.currentDate) ? new Date(gameData.currentDate) : new Date();
                 var cDate = new Date(c.date + 'T12:00:00');
                 var daysUntil = (cDate - curDate) / (1000 * 60 * 60 * 24);
+                if (daysUntil < 0) return 0;
                 if (daysUntil >= 0 && daysUntil <= 14) {
                     return Math.max(0, Math.min(100, freq * 1.8));
                 } else if (daysUntil > 14 && daysUntil <= 35) {
@@ -382,6 +473,349 @@ var Polling = {
                     Utils.addLog("📊 National Poll: " + pollster.name + " (" + sampleType + ") shows " + leadStr);
                 }
             }
+        }
+    },
+
+    generatePrimaryPollsForWeek: function(targetWeek, shouldLog) {
+        if (typeof POLLSTERS_DATA === 'undefined' || !POLLSTERS_DATA.pollsterList) return;
+        if (typeof PrimaryCampaign === 'undefined' || !PrimaryCampaign.state) return;
+        var pState = PrimaryCampaign.state();
+        if (!pState || !pState.parties) return;
+
+        var parties = Object.keys(pState.parties);
+        var currentDt = (typeof gameData !== 'undefined' && gameData.currentDate) ? new Date(gameData.currentDate) : new Date('2028-01-01');
+
+        for (var pIdx = 0; pIdx < parties.length; pIdx++) {
+            var party = parties[pIdx];
+            var roster = PrimaryCampaign.roster(party, true);
+            if (!roster.length) continue;
+            var activeCandidates = roster.filter(function(a){ return a.status !== 'suspended'; });
+            if (!activeCandidates.length) continue;
+
+            var contests = PrimaryCampaign.getContests(party) || [];
+
+            for (var i = 0; i < POLLSTERS_DATA.pollsterList.length; i++) {
+                var pollster = POLLSTERS_DATA.pollsterList[i];
+                var baseFreq = (pollster.frequency || 25) * 0.38;
+                var pollsToGenerate = [];
+
+                for (var j = 0; j < (pollster.pollType || []).length; j++) {
+                    var pType = pollster.pollType[j];
+
+                    // 1. National Primary Tracking Polls
+                    if (pType.id === 'all' || pType.id === 'national') {
+                        if (Math.random() * 100 < (baseFreq * 0.52)) {
+                            pollsToGenerate.push({ target: 'USA', isNational: true });
+                        }
+                    }
+
+                    // 2. State Primary Polls
+                    if (pType.id === 'all' || pType.id === 'specificState') {
+                        var statesToCheck = (pType.id === 'specificState' && pType.state) ? [pType.state] : Object.keys(STATES);
+                        for (var sIdx = 0; sIdx < statesToCheck.length; sIdx++) {
+                            var sCode = statesToCheck[sIdx];
+                            var c = contests.find(function(entry){ return entry.state === sCode && entry.delegates; });
+                            // If contest not found or contest already complete: strictly NO MORE primary polls
+                            if (!c || c.status === 'complete') continue;
+
+                            var cDate = new Date(c.date + 'T12:00:00');
+                            var daysUntil = (cDate - currentDt) / (1000 * 60 * 60 * 24);
+                            if (daysUntil < 0) continue;
+
+                            var weeksUntil = daysUntil / 7;
+                            var isEarlyState = ['IA', 'NH', 'SC', 'NV', 'MI'].indexOf(sCode) >= 0;
+                            var pollChance = 0;
+
+                            // Calibrated primary polling frequency:
+                            // Early window states (IA, NH, SC, NV, MI) receive regular statewide polls throughout
+                            if (isEarlyState) {
+                                if (weeksUntil <= 3.5) {
+                                    pollChance = baseFreq * 2.8;
+                                } else if (weeksUntil <= 7.0) {
+                                    pollChance = baseFreq * 1.5;
+                                } else if (weeksUntil <= 16.0) {
+                                    pollChance = baseFreq * 0.75;
+                                } else {
+                                    pollChance = baseFreq * 0.45;
+                                }
+                            } else {
+                                // Other states: polls ramp up as the primary contest approaches
+                                if (weeksUntil <= 3.5) {
+                                    pollChance = baseFreq * 1.8;
+                                } else if (weeksUntil <= 7.0) {
+                                    pollChance = baseFreq * 0.9;
+                                } else if (weeksUntil <= 14.0) {
+                                    pollChance = baseFreq * 0.35;
+                                } else {
+                                    pollChance = baseFreq * 0.08;
+                                }
+                            }
+
+                            if (pType.id === 'specificState') {
+                                pollChance = Math.max(pollChance, baseFreq * 2.2);
+                            }
+
+                            if (Math.random() * 100 < pollChance) {
+                                pollsToGenerate.push({ target: sCode, isNational: false, weeksUntil: weeksUntil });
+                            }
+                        }
+                    }
+                }
+
+                for (var k = 0; k < pollsToGenerate.length; k++) {
+                    var item = pollsToGenerate[k];
+                    var target = item.target;
+                    var isNat = item.isNational || (target === 'USA');
+
+                    var trueDist = (typeof PrimaryNative !== 'undefined') ? PrimaryNative.live(isNat ? null : target, party) : null;
+                    if (!trueDist) continue;
+
+                    var minS = isNat ? (pollster.sampleMin || 800) : 450;
+                    var maxS = isNat ? (pollster.sampleMax || 1800) : 1000;
+                    var sampleSize = Math.round(minS + Math.random() * (maxS - minS));
+
+                    var sampleType = (item.weeksUntil !== undefined && item.weeksUntil <= 4.0) ? 'LV' : (Math.random() < 0.65 ? 'RV' : 'LV');
+                    var lvModelName = sampleType === 'LV' ? 'Likely Primary Voters' : 'Registered Voters';
+
+                    var pollShares = this.simulatePrimaryPollShares(trueDist, party, pollster, target, sampleSize, sampleType);
+
+                    gameData.pollingHistory[target] = gameData.pollingHistory[target] || [];
+                    var pDate = this._randomDateInWeek(targetWeek);
+                    gameData.pollingHistory[target].push({
+                        week: targetWeek,
+                        date: pDate,
+                        pollster: pollster.name,
+                        pollsterRating: pollster.rating || 3.0,
+                        sampleSize: sampleSize,
+                        sampleType: sampleType,
+                        lvModel: lvModelName,
+                        party: party,
+                        poll: pollShares,
+                        isNational: isNat
+                    });
+
+                    if (shouldLog && isNat && party === pState.playerParty && Math.random() < 0.3) {
+                        var candKeys = Object.keys(pollShares).filter(function(id){ return id !== 'Undecided' && PrimaryCampaign.actor(id); }).sort(function(a,b){ return (pollShares[b]||0) - (pollShares[a]||0); });
+                        var leaderAct = candKeys[0] ? PrimaryCampaign.actor(candKeys[0]) : null;
+                        var leadName = leaderAct ? leaderAct.candidate.name : 'Leader';
+                        var marginVal = candKeys.length > 1 ? ((pollShares[candKeys[0]]||0) - (pollShares[candKeys[1]]||0)).toFixed(1) : ((pollShares[candKeys[0]]||0)).toFixed(1);
+                        Utils.addLog("📊 " + pollster.name + " (" + sampleType + ") National " + (PARTIES[party] ? PARTIES[party].name : party) + " Primary: " + leadName + " +" + marginVal + "%");
+                    }
+                }
+            }
+        }
+    },
+
+    simulatePrimaryPollShares: function(trueDist, party, pollster, target, sampleSize, sampleType) {
+        var roster = PrimaryCampaign.roster(party, true);
+        var activeIds = roster.filter(function(a){ return a.status !== 'suspended'; }).map(function(a){ return a.id; });
+        var suspendedIds = roster.filter(function(a){ return a.status === 'suspended'; }).map(function(a){ return a.id; });
+
+        // 1. Undecided share modeling (matching general election LV vs RV screen methodology)
+        var trueUndecided = 12.0;
+        if (trueDist && trueDist.undecided !== undefined) {
+            trueUndecided = trueDist.undecided <= 1.0 ? (trueDist.undecided * 100) : trueDist.undecided;
+        }
+        var sType = sampleType || (Math.random() < 0.65 ? 'RV' : 'LV');
+        var uScreenShift = (sType === 'RV') ? (1.5 + Math.random() * 2.5) : (-1.5 - Math.random() * 2.0);
+        var uNoise = (typeof Utils !== 'undefined' && Utils.gaussianNoise) ? Utils.gaussianNoise(0, 1.2) : (Math.random() - 0.5) * 2.4;
+        var simUndecided = Math.max(3.0, Math.min(65.0, trueUndecided + uScreenShift + uNoise));
+        var decidedBudget = Math.max(0, 100.0 - simUndecided);
+
+        // 2. Base candidate shares extraction
+        var baseShares = {};
+        var totalBase = 0;
+        for (var i = 0; i < activeIds.length; i++) {
+            var id = activeIds[i];
+            var val = 0;
+            if (trueDist && trueDist.shares && trueDist.shares[id] !== undefined) {
+                val = trueDist.shares[id] <= 1.0 ? trueDist.shares[id] * 100 : trueDist.shares[id];
+            } else if (trueDist && trueDist[id] !== undefined) {
+                val = trueDist[id] <= 1.0 ? trueDist[id] * 100 : trueDist[id];
+            } else if (trueDist && trueDist.votes && trueDist.votes[id] !== undefined) {
+                var totalVotes = Object.values(trueDist.votes).reduce(function(s, v){ return s + v; }, 0);
+                val = totalVotes ? (trueDist.votes[id] / totalVotes) * 100 : 0;
+            }
+            baseShares[id] = Math.max(0.001, val);
+            totalBase += baseShares[id];
+        }
+
+        // Normalize base shares so fractions sum to 1.0
+        var baseFractions = {};
+        for (var i = 0; i < activeIds.length; i++) {
+            var id = activeIds[i];
+            baseFractions[id] = totalBase > 0 ? (baseShares[id] / totalBase) : (1.0 / activeIds.length);
+        }
+
+        // 3. Multinomial standard error & fieldwork error (identical to statewide polls in general election)
+        var n = Math.max(200, Number(sampleSize) || 700);
+        var designEffect = 1.15 + Math.random() * 0.25;
+        var pRating = (pollster && pollster.rating) ? pollster.rating : 3.0;
+        var fieldworkSd = Math.max(0.18, (5.0 - pRating) * 0.22);
+
+        var rawScores = {};
+        var totalRaw = 0;
+        for (var i = 0; i < activeIds.length; i++) {
+            var id = activeIds[i];
+            var p_i = baseFractions[id];
+            // Gaussian sampling standard error for candidate with proportion p_i
+            var sigma_i = Math.sqrt((p_i * (1.0 - p_i) * designEffect) / n) * 100.0;
+            var samplingError = (typeof Utils !== 'undefined' && Utils.gaussianNoise)
+                ? Utils.gaussianNoise(0, Math.max(0.25, sigma_i))
+                : ((Math.random() - 0.5) * 2 * sigma_i);
+            var fieldworkError = (typeof Utils !== 'undefined' && Utils.gaussianNoise)
+                ? Utils.gaussianNoise(0, fieldworkSd)
+                : ((Math.random() - 0.5) * 2 * fieldworkSd);
+
+            // Raw candidate score with Gaussian error
+            var score = Math.max(0.1, p_i * 100.0 + samplingError + fieldworkError);
+            rawScores[id] = score;
+            totalRaw += score;
+        }
+
+        // 4. Exact budget normalization (active candidates + Undecided sum exactly to 100.0%)
+        var result = { Undecided: simUndecided };
+        for (var i = 0; i < activeIds.length; i++) {
+            var id = activeIds[i];
+            result[id] = totalRaw > 0 ? (rawScores[id] / totalRaw) * decidedBudget : 0;
+        }
+        for (var i = 0; i < suspendedIds.length; i++) {
+            result[suspendedIds[i]] = 0;
+        }
+        return result;
+    },
+
+    calculatePrimaryAveragesForWeek: function(calcWeek) {
+        if (typeof PrimaryCampaign === 'undefined' || !PrimaryCampaign.state) return;
+        var pState = PrimaryCampaign.state();
+        if (!pState || !pState.parties) return;
+
+        var parties = Object.keys(pState.parties);
+        var targets = ['USA'].concat(Object.keys(STATES));
+
+        for (var pIdx = 0; pIdx < parties.length; pIdx++) {
+            var party = parties[pIdx];
+            var roster = PrimaryCampaign.roster(party, true);
+            var candIds = roster.map(function(a){ return a.id; });
+            var contests = PrimaryCampaign.getContests(party) || [];
+
+            for (var tIdx = 0; tIdx < targets.length; tIdx++) {
+                var target = targets[tIdx];
+                var isNat = (target === 'USA');
+                var c = !isNat ? contests.find(function(entry){ return entry.state === target && entry.delegates; }) : null;
+
+                var polls = (gameData.pollingHistory && gameData.pollingHistory[target]) || [];
+                var eligiblePolls = polls.filter(function(p){
+                    return p.party === party && p.week <= calcWeek && (calcWeek - p.week) <= 6;
+                });
+
+                var normalizedAvg = null;
+                var currentWeekPollCount = eligiblePolls.filter(function(p){ return p.week === calcWeek; }).length;
+
+                if (c && c.status === 'complete' && c.result && c.result.shares) {
+                    normalizedAvg = { Undecided: 0 };
+                    candIds.forEach(function(id){
+                        normalizedAvg[id] = c.result.shares[id] || 0;
+                    });
+                } else if (eligiblePolls.length > 0) {
+                    var weightedSums = { Undecided: 0 };
+                    candIds.forEach(function(id){ weightedSums[id] = 0; });
+                    var totalWeight = 0;
+
+                    for (var i = 0; i < eligiblePolls.length; i++) {
+                        var pObj = eligiblePolls[i];
+                        var age = calcWeek - pObj.week;
+                        var wRecency = Math.exp(-Math.LN2 * (age / 2.0));
+                        var wSample = Math.sqrt((pObj.sampleSize || 800) / 800);
+                        var wRating = ((pObj.pollsterRating || 3.0) / 3.0);
+                        var weight = wRecency * wSample * wRating;
+                        totalWeight += weight;
+
+                        candIds.forEach(function(id){
+                            weightedSums[id] += (pObj.poll[id] || 0) * weight;
+                        });
+                        weightedSums.Undecided += (pObj.poll.Undecided || 0) * weight;
+                    }
+
+                    var blendAvg = { Undecided: totalWeight > 0 ? (weightedSums.Undecided / totalWeight) : 10 };
+                    var decSum = 0;
+                    candIds.forEach(function(id){
+                        blendAvg[id] = totalWeight > 0 ? (weightedSums[id] / totalWeight) : 0;
+                        decSum += blendAvg[id];
+                    });
+
+                    var targetDec = Math.max(0, 100 - blendAvg.Undecided);
+                    normalizedAvg = { Undecided: blendAvg.Undecided };
+                    candIds.forEach(function(id){
+                        normalizedAvg[id] = decSum > 0 ? (blendAvg[id] / decSum) * targetDec : 0;
+                    });
+                } else {
+                    // Carry forward previous week's average if available
+                    var prevHist = gameData.weeklyAverageHistory && gameData.weeklyAverageHistory[target + '|' + party];
+                    var prevEntry = prevHist && prevHist.length > 0 ? prevHist[prevHist.length - 1] : null;
+                    if (prevEntry && prevEntry.avg && calcWeek > 0) {
+                        normalizedAvg = Object.assign({}, prevEntry.avg);
+                    } else {
+                        var tr = (typeof PrimaryNative !== 'undefined') ? PrimaryNative.live(isNat ? null : target, party) : null;
+                        var uRate = (tr && tr.undecided !== undefined) ? (tr.undecided <= 1.0 ? tr.undecided * 100 : tr.undecided) : 12;
+                        var decTarget = Math.max(0, 100 - uRate);
+                        var sumB = 0;
+                        var baseScores = {};
+                        candIds.forEach(function(id){
+                            var s = 0;
+                            if (tr && tr.shares && tr.shares[id] !== undefined) {
+                                s = tr.shares[id] <= 1.0 ? tr.shares[id] * 100 : tr.shares[id];
+                            } else if (tr && tr[id] !== undefined) {
+                                s = tr[id] <= 1.0 ? tr[id] * 100 : tr[id];
+                            }
+                            baseScores[id] = s;
+                            sumB += s;
+                        });
+                        normalizedAvg = { Undecided: uRate };
+                        candIds.forEach(function(id){
+                            normalizedAvg[id] = sumB > 0 ? (baseScores[id] / sumB) * decTarget : 0;
+                        });
+                    }
+                }
+
+                var histKey = target + '|' + party;
+                gameData.weeklyAverageHistory[histKey] = gameData.weeklyAverageHistory[histKey] || [];
+                gameData.weeklyAverageHistory[histKey] = gameData.weeklyAverageHistory[histKey].filter(function(e){ return e.week !== calcWeek; });
+                gameData.weeklyAverageHistory[histKey].push({
+                    week: calcWeek,
+                    date: Polling._weekStartDate(calcWeek),
+                    avg: Object.assign({}, normalizedAvg),
+                    party: party,
+                    pollCount: currentWeekPollCount
+                });
+                gameData.weeklyAverageHistory[histKey].sort(function(a, b){ return a.week - b.week; });
+
+                if (pState.nativePolls) {
+                    pState.nativePolls[histKey] = Object.assign({}, normalizedAvg);
+                }
+
+                if (party === pState.playerParty) {
+                    gameData.weeklyAverageHistory[target] = gameData.weeklyAverageHistory[target] || [];
+                    gameData.weeklyAverageHistory[target] = gameData.weeklyAverageHistory[target].filter(function(e){ return e.week !== calcWeek; });
+                    gameData.weeklyAverageHistory[target].push({
+                        week: calcWeek,
+                        date: Polling._weekStartDate(calcWeek),
+                        avg: Object.assign({}, normalizedAvg),
+                        source: currentWeekPollCount ? 'poll-average' : 'carry-forward',
+                        pollCount: currentWeekPollCount
+                    });
+                    gameData.weeklyAverageHistory[target].sort(function(a, b){ return a.week - b.week; });
+
+                    gameData.pollingAverages[target] = Object.assign({}, normalizedAvg);
+                    if (pState.nativePolls) {
+                        pState.nativePolls[target] = Object.assign({}, normalizedAvg);
+                    }
+                }
+            }
+        }
+
+        if (typeof PrimaryNative !== 'undefined' && PrimaryNative.updatePartyPollSnapshot) {
+            PrimaryNative.updatePartyPollSnapshot();
         }
     },
     
@@ -817,20 +1251,36 @@ var Polling = {
 
     // All current-week views use the same published snapshot as the sidebar.
     getPublishedAverage: function(target) {
+        var isPrimaryMode = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
+        if (isPrimaryMode) {
+            var focusedP = (typeof PrimaryNative.getFocusedParty === 'function') ? PrimaryNative.getFocusedParty() : 'D';
+            var histKey = target + '|' + focusedP;
+            if (gameData.weeklyAverageHistory && gameData.weeklyAverageHistory[histKey] && gameData.weeklyAverageHistory[histKey].length > 0) {
+                var lastEntry = gameData.weeklyAverageHistory[histKey][gameData.weeklyAverageHistory[histKey].length - 1];
+                if (lastEntry && lastEntry.avg) return lastEntry.avg;
+            }
+            if (typeof PrimaryNative.pollMap === 'function') {
+                return PrimaryNative.pollMap(target === 'USA' ? null : target, focusedP);
+            }
+        }
         if (gameData.frozenPollSnapshot && gameData.frozenPollSnapshot[target]) {
             return gameData.frozenPollSnapshot[target];
         }
         return gameData.pollingAverages && gameData.pollingAverages[target] || null;
     },
 
-    // Generates Top-2 focused neon SVG chart with candidate hover tooltips
+    // Draw the weekly candidate averages with one scale across the polling history.
     renderPollingChartSVG: function(target) {
-        var history = (gameData.weeklyAverageHistory && gameData.weeklyAverageHistory[target])
-            ? gameData.weeklyAverageHistory[target].slice()
+        var isPrimaryMode = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
+        var focusedP = isPrimaryMode ? ((typeof PrimaryNative.getFocusedParty === 'function') ? PrimaryNative.getFocusedParty() : 'D') : null;
+        var histKey = isPrimaryMode ? (target + '|' + focusedP) : target;
+        var history = (gameData.weeklyAverageHistory && (gameData.weeklyAverageHistory[histKey] || (!isPrimaryMode ? gameData.weeklyAverageHistory[target] : null)))
+            ? (gameData.weeklyAverageHistory[histKey] || (!isPrimaryMode ? gameData.weeklyAverageHistory[target] : [])).slice()
             : [];
 
         if (!history || history.length === 0) {
-            var polls = (gameData.pollingHistory && gameData.pollingHistory[target]) ? gameData.pollingHistory[target] : [];
+            var allPolls = (gameData.pollingHistory && gameData.pollingHistory[target]) ? gameData.pollingHistory[target] : [];
+            var polls = isPrimaryMode ? allPolls.filter(function(p){ return !p.party || p.party === focusedP; }) : allPolls;
             if (!polls || polls.length === 0) {
                 var publishedOnly = this.getPublishedAverage(target);
                 if (!publishedOnly) return '';
@@ -898,178 +1348,129 @@ var Polling = {
             'G': '#2ecc71',
             'L': '#ff9f43',
             'I': '#a55eea',
-            'PSL': '#ff5252',
-            'Undecided': '#f1c40f'
+            'PSL': '#ff5252'
         };
 
         if(typeof PrimaryNative!=='undefined'&&PrimaryNative.active()){
             var focusedP = (typeof PrimaryNative.getFocusedParty === 'function') ? PrimaryNative.getFocusedParty() : (PrimaryCampaign.state() ? PrimaryCampaign.state().playerParty : 'D');
             ballotParties=PrimaryCampaign.roster(focusedP,true).map(function(a){colors[a.id]=a.color;return a.id;});
         }
-        // Determine Top 2 parties based on latest week average
         var lastAvg = history[history.length - 1].avg;
-        var sortedParties = ballotParties.slice().sort(function(a, b) {
-            return (lastAvg[b] || 0) - (lastAvg[a] || 0);
+        var allP = ballotParties.filter(function(key) {
+            return key !== 'Undecided' && history.some(function(row) { return Number(row.avg[key]) > 0.05; });
         });
-        var top2 = sortedParties.slice(0, 2);
-
-        // Calculate Y-axis bounds focused tightly around Top 2 candidates
-        var minTop2 = 100;
-        var maxTop2 = 0;
-        for (var i = 0; i < history.length; i++) {
-            for (var t = 0; t < top2.length; t++) {
-                var val = history[i].avg[top2[t]] || 0;
-                if (val < minTop2) minTop2 = val;
-                if (val > maxTop2) maxTop2 = val;
-            }
+        var width = 760, height = 280, pad = {top: 18, right: 22, bottom: 36, left: 48};
+        var chartW = width - pad.left - pad.right, chartH = height - pad.top - pad.bottom;
+        var maxValue = 0;
+        history.forEach(function(row) { allP.forEach(function(key) { maxValue = Math.max(maxValue, Number(row.avg[key]) || 0); }); });
+        var maxY = maxValue ? Math.min(100, Math.ceil(maxValue * 1.06 * 10) / 10) : 50;
+        function x(i) { return pad.left + (history.length === 1 ? chartW / 2 : i * chartW / (history.length - 1)); }
+        function y(v) { return pad.top + chartH * (1 - Math.max(0, Number(v) || 0) / maxY); }
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+        function name(key) {
+            if (isPrimaryMode && typeof PrimaryCampaign !== 'undefined') { var actor = PrimaryCampaign.actor(key); if (actor) return actor.candidate.name; }
+            return Utils.getCandidateLastName(key) + ' (' + key + ')';
         }
-
-        var minY = Math.max(0, Math.floor(minTop2 - 4));
-        var maxY = Math.min(100, Math.ceil(maxTop2 + 4));
-        if (maxY - minY < 10) {
-            minY = Math.max(0, minY - 3);
-            maxY = Math.min(100, maxY + 3);
+        var html = '<section class="poll-chart"><div class="poll-chart-heading"><div><span class="poll-eyebrow">THE TREND</span><h3>Polling average over time</h3></div><span class="poll-chart-hint">Select a candidate to show or hide their line</span></div><div class="poll-legend">';
+        allP.forEach(function(key, idx) {
+            html += '<button type="button" class="poll-legend-item" aria-pressed="true" onclick="Polling.toggleChartSeries(this,' + idx + ')"><span class="poll-legend-dot" style="background:' + esc(colors[key] || '#9ca3af') + '"></span><span>' + esc(name(key)) + '</span><strong>' + (Number(lastAvg[key]) || 0).toFixed(1) + '%</strong></button>';
+        });
+        html += '</div><div class="poll-chart-scroll"><svg class="poll-chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Weekly polling averages, percentage of respondents">';
+        for (var tick = 0; tick <= 4; tick++) {
+            var value = maxY * tick / 4, gy = y(value);
+            html += '<line class="poll-grid" x1="' + pad.left + '" x2="' + (width-pad.right) + '" y1="' + gy + '" y2="' + gy + '"></line><text class="poll-axis" x="' + (pad.left-9) + '" y="' + (gy+4) + '" text-anchor="end">' + Number(value.toFixed(1)) + '%</text>';
         }
-
-        // SVG Canvas dimensions
-        var width = 600;
-        var height = 185;
-        var padding = { top: 20, right: 20, bottom: 28, left: 38 };
-        var chartW = width - padding.left - padding.right;
-        var chartH = height - padding.top - padding.bottom;
-
-        function getX(index) {
-            if (history.length === 1) return padding.left + chartW / 2;
-            return padding.left + (index / (history.length - 1)) * chartW;
-        }
-        function getY(val) {
-            var clampedVal = Math.max(minY, Math.min(maxY, val));
-            var pct = (clampedVal - minY) / (maxY - minY);
-            return padding.top + chartH * (1 - pct);
-        }
-
-        var html = '<div style="position: relative; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 12px; margin-bottom: 14px;">';
-        
-        // Header Legend with Candidate Last Names & Current Polling Average
-        html += '<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin-bottom: 10px; font-size: 0.82rem; font-weight: bold;">';
-        for (var p = 0; p < ballotParties.length; p++) {
-            var partyKey = ballotParties[p];
-            var pColor = colors[partyKey] || '#888';
-            var pVal = (lastAvg[partyKey] || 0).toFixed(1);
-            var lastName = Utils.getCandidateLastName(partyKey);
-            html += '<div style="display: flex; align-items: center; gap: 5px;">';
-            html += '<span style="width: 10px; height: 10px; border-radius: 50%; background:' + pColor + '; box-shadow: 0 0 6px ' + pColor + ';"></span>';
-            html += '<span style="color:#fff;">' + lastName + ' (' + partyKey + '): <span style="color:' + pColor + ';">' + pVal + '%</span></span>';
-            html += '</div>';
-        }
-        if (lastAvg['Undecided'] !== undefined) {
-            var uVal = (lastAvg['Undecided'] || 0).toFixed(1);
-            html += '<div style="display: flex; align-items: center; gap: 5px;">';
-            html += '<span style="width: 10px; height: 10px; border-radius: 50%; background:' + colors['Undecided'] + '; box-shadow: 0 0 6px ' + colors['Undecided'] + ';"></span>';
-            html += '<span style="color:#fff;">Undecided: <span style="color:' + colors['Undecided'] + ';">' + uVal + '%</span></span>';
-            html += '</div>';
-        }
-        html += '</div>';
-
-        // SVG Canvas
-        html += '<svg viewBox="0 0 ' + width + ' ' + height + '" style="width: 100%; height: auto; display: block; overflow: visible;">';
-        
-        // SVG Defs for Neon Glow
-        html += '<defs>';
-        var allP = ballotParties.concat(['Undecided']);
-        for (var k = 0; k < allP.length; k++) {
-            var pk = allP[k];
-            var cHex = colors[pk] || '#888';
-            html += '<filter id="glow-' + pk + '" x="-20%" y="-20%" width="140%" height="140%">';
-            html += '<feDropShadow dx="0" dy="0" stdDeviation="2.5" flood-color="' + cHex + '" flood-opacity="0.85"/>';
-            html += '</filter>';
-        }
-        html += '</defs>';
-
-        // Horizontal Gridlines focused on Top 2 range
-        var step = Math.ceil((maxY - minY) / 3);
-        if (step < 1) step = 1;
-        for (var gVal = minY; gVal <= maxY; gVal += step) {
-            var gy = getY(gVal);
-            html += '<line x1="' + padding.left + '" y1="' + gy.toFixed(1) + '" x2="' + (width - padding.right) + '" y2="' + gy.toFixed(1) + '" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>';
-            html += '<text x="' + (padding.left - 5) + '" y="' + (gy + 3).toFixed(1) + '" fill="#777" font-size="9" text-anchor="end">' + gVal + '%</text>';
-        }
-
-        // Draw Polylines
-        for (var k = 0; k < allP.length; k++) {
-            var pk = allP[k];
-            var pColor = colors[pk] || '#888';
-            var points = [];
-            
-            for (var i = 0; i < history.length; i++) {
-                var x = getX(i);
-                var y = getY(history[i].avg[pk] || 0);
-                points.push(x.toFixed(1) + ',' + y.toFixed(1));
-            }
-
-            if (points.length > 0) {
-                html += '<polyline points="' + points.join(' ') + '" stroke="' + pColor + '" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-' + pk + ')"/>';
-            }
-        }
-
-        // Render interactive hover circles on data points:
-        for (var i = 0; i < history.length; i++) {
-            var hRec = history[i];
-            var cx = getX(i);
-
-            for (var k = 0; k < allP.length; k++) {
-                var pk = allP[k];
-                var pColor = colors[pk] || '#888';
-                var val = (hRec.avg[pk] || 0).toFixed(1);
-                var cy = getY(val);
-                
-                var candTitle = (pk === 'Undecided') ? 'Undecided' : (Utils.getCandidateLastName(pk) + ' (' + pk + ')');
-                var weekDesc = (hRec.week < 0) ? ('Pre-Campaign (Week ' + hRec.week + ')') : ('Week ' + hRec.week);
-                var singleDotTooltip = '<b>' + candTitle + ': <span style="color:' + pColor + ';">' + val + '%</span></b><br><span style="color:#aaa; font-size:0.75rem;">' + weekDesc + ' &middot; ' + hRec.date + '</span>';
-
-                html += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4.5" fill="' + pColor + '" stroke="#14181f" stroke-width="1.5" tabindex="0" role="img" aria-label="' + candTitle + ', ' + val + ' percent, ' + weekDesc + ', ' + hRec.date + '" style="cursor: pointer;" ' +
-                    'onmouseover="Polling.showChartTooltip(event, \'' + escape(singleDotTooltip) + '\')" ' +
-                    'onmouseout="Polling.hideChartTooltip()"><title>' + candTitle + ': ' + val + '% · ' + weekDesc + ' · ' + hRec.date + '</title></circle>';
-            }
-        }
-
-        // X-axis Week Labels. The date is available in each point tooltip and
-        // the week number remains visible even when labels are dense.
-        for (var i = 0; i < history.length; i++) {
-            var x = getX(i);
-            var wNum = history[i].week;
-            var label = (wNum < 0) ? 'Pre' : ('Week ' + wNum);
-            html += '<text x="' + x.toFixed(1) + '" y="' + (height - 6) + '" fill="#888" font-size="8.5" text-anchor="middle">' + label + '</text>';
-        }
-
-        html += '</svg>';
-        
-        // Floating Tooltip element
-        html += '<div id="chart-hover-tooltip" style="position: fixed; display: none; background: rgba(15,20,30,0.95); border: 1px solid #555; border-radius: 5px; padding: 6px 10px; font-size: 0.8rem; color: #fff; pointer-events: none; z-index: 10000; box-shadow: 0 4px 15px rgba(0,0,0,0.6); line-height: 1.35;"></div>';
-        
-        html += '</div>';
-
-        return html;
+        allP.forEach(function(key, idx) {
+            var color = colors[key] || '#9ca3af';
+            var points = history.map(function(row, i) { return x(i).toFixed(1) + ',' + y(row.avg[key]).toFixed(1); }).join(' ');
+            html += '<g class="poll-series" data-series="' + idx + '"><polyline points="' + points + '" fill="none" stroke="' + esc(color) + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>';
+            history.forEach(function(row,i) {
+                var val = (Number(row.avg[key]) || 0).toFixed(1), week = row.week < 0 ? 'Pre-campaign' : 'Week ' + row.week;
+                var info = '<strong>' + esc(name(key)) + ' · ' + val + '%</strong><br>' + esc(week) + ' · ' + esc(row.date || '');
+                var encoded = encodeURIComponent(info).replace(/'/g, '%27');
+                html += '<circle class="poll-point" cx="' + x(i).toFixed(1) + '" cy="' + y(row.avg[key]).toFixed(1) + '" r="5" fill="' + esc(color) + '" tabindex="0" aria-label="' + esc(name(key) + ', ' + val + ' percent, ' + week) + '" onmouseenter="Polling.showChartTooltip(event,\'' + encoded + '\')" onmousemove="Polling.moveChartTooltip(event)" onmouseleave="Polling.hideChartTooltip()" onfocus="Polling.showChartTooltip(event,\'' + encoded + '\')" onblur="Polling.hideChartTooltip()"></circle>';
+            });
+            html += '</g>';
+        });
+        var labelEvery = Math.max(1, Math.ceil(history.length / 9));
+        history.forEach(function(row,i) { if (i % labelEvery === 0 || i === history.length-1) html += '<text class="poll-axis" text-anchor="middle" x="' + x(i).toFixed(1) + '" y="' + (height-9) + '">' + (row.week < 0 ? 'Pre' : 'W' + row.week) + '</text>'; });
+        return html + '</svg></div><div id="chart-hover-tooltip" class="poll-tooltip" role="tooltip"></div></section>';
     },
 
-    showChartTooltip: function(event, escapedHtml) {
+    toggleChartSeries: function(button, index) {
+        var active = button.getAttribute('aria-pressed') === 'true';
+        button.setAttribute('aria-pressed', String(!active));
+        var chart = button.closest('.poll-chart');
+        var series = chart && chart.querySelector('[data-series="' + index + '"]');
+        if (series) series.style.display = active ? 'none' : '';
+        this.hideChartTooltip();
+    },
+
+    showChartTooltip: function(event, encodedHtml) {
         var tt = document.getElementById('chart-hover-tooltip');
         if (!tt) return;
-        tt.innerHTML = unescape(escapedHtml);
+        tt.innerHTML = decodeURIComponent(encodedHtml);
         tt.style.display = 'block';
-        tt.style.left = (event.clientX + 12) + 'px';
-        tt.style.top = (event.clientY + 12) + 'px';
+        this.moveChartTooltip(event);
     },
-
+    moveChartTooltip: function(event) {
+        var tt = document.getElementById('chart-hover-tooltip');
+        if (!tt) return;
+        var rect = event.target.getBoundingClientRect();
+        var px = event.clientX || rect.left, py = event.clientY || rect.top;
+        tt.style.left = Math.max(8, Math.min(window.innerWidth - tt.offsetWidth - 8, px + 14)) + 'px';
+        tt.style.top = Math.max(8, Math.min(window.innerHeight - tt.offsetHeight - 8, py + 14)) + 'px';
+    },
     hideChartTooltip: function() {
         var tt = document.getElementById('chart-hover-tooltip');
         if (tt) tt.style.display = 'none';
     },
-    
-    openPollsModal: function(target) {
+
+    escapeModalText: function(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
+            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+        });
+    },
+
+    changeModalLocation: function(target) {
+        this.openPollsModal(target, true);
+        var selector = document.getElementById('poll-location-select');
+        if (selector) selector.focus();
+    },
+
+    filterModalPollsters: function() {
+        var content = document.getElementById('polls-history-content');
+        if (!content) return;
+        var selected = {};
+        content.querySelectorAll('.pollster-filter-checkbox').forEach(function(box) { selected[box.value] = box.checked; });
+        var shown = 0, cards = content.querySelectorAll('.poll-survey');
+        cards.forEach(function(card) { var visible = !!selected[card.dataset.pollsterIndex]; card.hidden = !visible; if (visible) shown++; });
+        var status = document.getElementById('poll-filter-status');
+        if (status) status.textContent = 'Showing ' + shown + ' of ' + cards.length + ' polls';
+        var empty = document.getElementById('poll-filter-empty');
+        if (empty) empty.hidden = shown !== 0;
+    },
+
+    setAllModalPollsters: function(checked) {
+        var content = document.getElementById('polls-history-content');
+        if (!content) return;
+        content.querySelectorAll('.pollster-filter-checkbox').forEach(function(box) { box.checked = checked; });
+        this.filterModalPollsters();
+    },
+
+    closePollsModal: function() {
+        var modal = document.getElementById('polls-history-modal');
+        if (modal) modal.classList.add('hidden');
+        if (this._modalKeyHandler) document.removeEventListener('keydown', this._modalKeyHandler);
+        this._modalKeyHandler = null;
+        if (this._modalReturnFocus && typeof this._modalReturnFocus.focus === 'function') this._modalReturnFocus.focus();
+        this._modalReturnFocus = null;
+    },
+
+    openPollsModal: function(target, isLocationChange) {
         // Debounce protection for rapid pointerdown + click
         var now = Date.now();
-        if (this._lastOpenTime && (now - this._lastOpenTime < 250) && this._lastOpenTarget === target) {
+        if (!isLocationChange && this._lastOpenTime && (now - this._lastOpenTime < 250) && this._lastOpenTarget === target) {
             return;
         }
         this._lastOpenTime = now;
@@ -1083,7 +1484,7 @@ var Polling = {
         // subsystem interrupted the normal refresh path.
         var currentWeek = (typeof gameData !== 'undefined' && gameData.currentWeek !== undefined)
             ? Number(gameData.currentWeek) : 0;
-        if (typeof this.ensureWeeklyHistoryThrough === 'function' && isFinite(currentWeek) && currentWeek > 0) {
+        if (!isLocationChange && typeof this.ensureWeeklyHistoryThrough === 'function' && isFinite(currentWeek) && currentWeek > 0) {
             this.ensureWeeklyHistoryThrough(currentWeek, false);
         }
         
@@ -1096,19 +1497,37 @@ var Polling = {
             return;
         }
         
+        if (!isLocationChange) this._modalReturnFocus = document.activeElement;
         var isNational = (target === 'USA');
         var locationName = isNational ? 'NATIONAL' : ((typeof STATES !== 'undefined' && STATES[target]) ? STATES[target].name.toUpperCase() : target.toUpperCase());
-        title.innerText = locationName + ' POLLING HISTORY';
+        var isPrimaryMode = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
+        var focusedP = isPrimaryMode ? ((typeof PrimaryNative.getFocusedParty === 'function') ? PrimaryNative.getFocusedParty() : 'D') : null;
+        if (isPrimaryMode) {
+            var partyName = (typeof PARTIES !== 'undefined' && PARTIES[focusedP]) ? PARTIES[focusedP].name : focusedP;
+            title.innerText = locationName + ' · ' + partyName.toUpperCase() + ' PRIMARY POLLING';
+        } else {
+            title.innerText = locationName + ' POLLING HISTORY';
+        }
         
         // For national view: only show national-flagged polls; for state: show all polls for that state
         var allPolls = (gameData.pollingHistory && gameData.pollingHistory[target]) ? gameData.pollingHistory[target] : [];
         var polls = isNational
             ? allPolls.filter(function(p) { return p.isNational === true || p.isNational === undefined; })
             : allPolls;
+        if (isPrimaryMode) {
+            polls = polls.filter(function(p) { return p.party === focusedP; });
+        }
         
-        var averageHistory = (gameData.weeklyAverageHistory && gameData.weeklyAverageHistory[target]) || [];
+        var histKey = isPrimaryMode ? (target + '|' + focusedP) : target;
+        var averageHistory = (gameData.weeklyAverageHistory && (gameData.weeklyAverageHistory[histKey] || (!isPrimaryMode ? gameData.weeklyAverageHistory[target] : []))) || [];
+        var esc = this.escapeModalText;
+        var options = '<option value="USA"' + (isNational ? ' selected' : '') + '>National</option>';
+        Object.keys(STATES).sort(function(a,b) { return STATES[a].name.localeCompare(STATES[b].name); }).forEach(function(code) {
+            options += '<option value="' + esc(code) + '"' + (code === target ? ' selected' : '') + '>' + esc(STATES[code].name) + '</option>';
+        });
+        var controls = '<div class="poll-explorer-toolbar"><div><span class="poll-eyebrow">POLLING EXPLORER</span><p>Compare the published trend and individual surveys.</p></div><label for="poll-location-select">Location<select id="poll-location-select" onchange="Polling.changeModalLocation(this.value)">' + options + '</select></label></div>';
         if (polls.length === 0 && averageHistory.length === 0 && !this.getPublishedAverage(target)) {
-            content.innerHTML = '<div style="color:#aaa; text-align:center; padding: 20px;">No polling data available yet.</div>';
+            content.innerHTML = controls + '<div class="poll-explorer-empty">No polling data available for this location yet.</div>';
         } else {
             // Build Top-2 focused trend chart SVG with single-candidate hover dots
             var chartHtml = this.renderPollingChartSVG(target);
@@ -1157,6 +1576,13 @@ var Polling = {
             if (!hasCurrentWeekPoll && hasCurrentWeekAverage) html += '<div style="color:#aaa; text-align:center; padding: 8px 0 14px;">No new survey was conducted this week; the chart shows the carried-forward polling average.</div>';
             
             html += '<p class="polling-chart-note">The current chart point and the sidebar use the same published weekly average. Individual survey cards below may differ from that average and remain sorted by release date.</p>';
+            html += '<div class="poll-results-heading"><div><span class="poll-eyebrow">THE SURVEYS</span><h3>Individual polls</h3></div><span id="poll-filter-status" role="status" aria-live="polite">Showing ' + sortedPolls.length + ' of ' + sortedPolls.length + ' polls</span></div>';
+            var pollsters = Array.from(new Set(sortedPolls.map(function(p) { return String(p.pollster || 'Unknown pollster'); }))).sort(function(a,b) { return a.localeCompare(b); });
+            if (pollsters.length) {
+                html += '<details class="poll-filter-panel"><summary>Filter pollsters <span>Show or hide surveys</span></summary><div class="poll-filter-body"><p>Filters change the survey list only. The published average and trend remain unchanged.</p><div class="poll-filter-actions"><button type="button" onclick="Polling.setAllModalPollsters(true)">Select all</button><button type="button" onclick="Polling.setAllModalPollsters(false)">Clear all</button></div><fieldset><legend>Pollsters</legend><div class="poll-filter-options">';
+                pollsters.forEach(function(name, index) { html += '<label><input class="pollster-filter-checkbox" type="checkbox" value="' + index + '" checked onchange="Polling.filterModalPollsters()"><span>' + esc(name) + '</span></label>'; });
+                html += '</div></fieldset></div></details><p id="poll-filter-empty" class="poll-explorer-empty" hidden>No polls match your pollster selection.</p>';
+            }
             for (var i = 0; i < sortedPolls.length; i++) {
                 var p = sortedPolls[i];
                 var pollWeek = Number(p.week);
@@ -1192,16 +1618,16 @@ var Polling = {
                     leaderColor = (typeof PARTIES !== 'undefined' && PARTIES[leaderParty] && PARTIES[leaderParty].color) ? PARTIES[leaderParty].color : '#aaa';
                 }
 
-                html += '<div style="background: rgba(0,0,0,0.35); border: 1px solid #444; border-left: 4px solid ' + leaderColor + '; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;">';
+                html += '<article class="poll-survey" data-pollster-index="' + pollsters.indexOf(String(p.pollster || 'Unknown pollster')) + '" style="--poll-leader:' + leaderColor + '">';
                 
                 // Top row: Pollster name and date/sample
-                html += '<div style="display: flex; justify-content: space-between; align-items: baseline;">';
-                html +=   '<b style="font-size: 0.95em; color: #fff;">' + p.pollster + '</b>';
-                html +=   '<span style="color:#aaa; font-size: 0.78em;">' + dateStr + (sampleStr ? ' &middot; ' + sampleStr : '') + '</span>';
+                html += '<div class="poll-survey-header">';
+                html +=   '<b class="pollster-name">' + esc(p.pollster || 'Unknown pollster') + '</b>';
+                html +=   '<span class="poll-survey-meta">' + dateStr + (sampleStr ? ' &middot; ' + sampleStr : '') + '</span>';
                 html += '</div>';
 
                 // Candidate cards row: Candidate pic & names side by side, leader farthest left & highlighted
-                html += '<div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">';
+                html += '<div class="poll-survey-candidates">';
                 
                 for (var cIdx = 0; cIdx < pollCands.length; cIdx++) {
                     var pItem = pollCands[cIdx];
@@ -1231,27 +1657,38 @@ var Polling = {
                     }
 
                     var imgSrc = (candObj && candObj.img) ? candObj.img : 'images/scenario.jpg';
-                    var highlightStyle = isLeader
-                        ? 'background: rgba(255,255,255,0.08); border: 1px solid ' + pColor + '; box-shadow: 0 0 12px ' + pColor + '88, 0 0 4px ' + pColor + 'aa;'
-                        : 'background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.1);';
-
-                    html += '<div style="display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 5px; ' + highlightStyle + '">';
-                    html += '<img src="' + imgSrc + '" onerror="this.src=\'images/scenario.jpg\'" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1.5px solid ' + pColor + ';">';
-                    html += '<span style="color: #fff; font-size: 0.85rem; font-weight: ' + (isLeader ? 'bold' : '600') + ';">' + lastName + ': <span style="color: ' + pColor + ';">' + pItem.pct.toFixed(1) + '%</span></span>';
+                    html += '<div class="poll-candidate' + (isLeader ? ' is-leader' : '') + '" style="--candidate-color:' + pColor + '">';
+                    html += '<img src="' + imgSrc + '" onerror="this.src=\'images/scenario.jpg\'" alt="">';
+                    html += '<span class="poll-candidate-name">' + lastName + '</span><strong>' + pItem.pct.toFixed(1) + '%</strong>';
                     html += '</div>';
                 }
 
                 if (p.poll.Undecided !== undefined && p.poll.Undecided > 0) {
-                    html += '<div style="color: #888; font-size: 0.82rem; font-weight: 600; margin-left: auto;">Undecided: ' + p.poll.Undecided.toFixed(1) + '%</div>';
+                    html += '<div class="poll-survey-undecided">Undecided <strong>' + p.poll.Undecided.toFixed(1) + '%</strong></div>';
                 }
 
                 html += '</div>';
-                html += '</div>';
+                html += '</article>';
             }
-            content.innerHTML = html;
+            content.innerHTML = controls + html;
         }
         
         modal.classList.remove('hidden');
+        if (!isLocationChange) {
+            var self = this;
+            if (this._modalKeyHandler) document.removeEventListener('keydown', this._modalKeyHandler);
+            this._modalKeyHandler = function(event) {
+                if (event.key === 'Escape') { event.preventDefault(); self.closePollsModal(); }
+                if (event.key !== 'Tab') return;
+                var nodes = Array.prototype.filter.call(modal.querySelectorAll('button, select, input, summary, [tabindex="0"]'), function(node) { return !node.disabled && node.getClientRects().length; });
+                if (!nodes.length) return;
+                if (event.shiftKey && document.activeElement === nodes[0]) { event.preventDefault(); nodes[nodes.length-1].focus(); }
+                else if (!event.shiftKey && document.activeElement === nodes[nodes.length-1]) { event.preventDefault(); nodes[0].focus(); }
+            };
+            document.addEventListener('keydown', this._modalKeyHandler);
+            var locationSelect = document.getElementById('poll-location-select');
+            if (locationSelect && locationSelect.focus) locationSelect.focus();
+        }
     },
 
     computeBlendedEstimate: function(stateOrCode, currentWeek) {

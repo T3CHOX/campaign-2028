@@ -33,8 +33,11 @@ var Counties = {
         'black', 'hispanic', 'asian', 'native', 'white',
         'urban', 'suburban', 'rural',
         'union', 'college', 'noncollege',
+        'whitewcollege', 'whitenocollege',
+        'men', 'women',
         'bluecollar', 'whitecollar', 'smallbusiness',
-        'youth', 'seniors'
+        'youth', 'age18_29', 'age18_44', 'seniors', 'age65',
+        'early', 'electionday'
     ],
     
     // Voter roll data: maps FIPS code to active/inactive voter counts
@@ -632,6 +635,8 @@ var Counties = {
             if (xhr.readyState === 4 && xhr.status === 200) {
                 var rawData = JSON.parse(xhr.responseText);
                 Counties.countyData = rawData.counties;
+                // Census 2024 population estimate; the ACS sample estimate is 52.
+                if (Counties.countyData['48261']) Counties.countyData['48261'].p = 330;
                 Counties.compositionSchema = rawData.compositionSchema || null;
                 Electorate.installGroups(rawData.groups, rawData.counties);
                 gameData.liveGroups = JSON.parse(JSON.stringify(INTEREST_GROUPS));
@@ -784,6 +789,17 @@ var Counties = {
                         }
 
                         Counties.initializeRallyDistanceRatios();
+
+                        // Pre-index counties by state for instant O(1) lookups across the simulation
+                        Counties.byState = {};
+                        for (var fipsKey in Counties.countyData) {
+                            var countyObj = Counties.countyData[fipsKey];
+                            var stCode = countyObj.s || countyObj.stateCode;
+                            if (stCode) {
+                                if (!Counties.byState[stCode]) Counties.byState[stCode] = [];
+                                Counties.byState[stCode].push(countyObj);
+                            }
+                        }
 
                         // Initialize state margins from county data to ensure consistency
                         // This prevents the bug where first campaign action causes large margin shifts
@@ -965,6 +981,15 @@ var Counties = {
         return 0;
     },
 
+    // Scenario-only local enthusiasm: scaled by a county's existing group
+    // share, so it does not create a second population or uniform state bonus.
+    getCandidateRegionalTurnoutBonus: function(candidate, county) {
+        var effect = candidate && candidate.regionalTurnout;
+        if (!effect || !county || !Array.isArray(effect.states) || effect.states.indexOf(county.s) < 0) return 0;
+        var share = county.ig && Number(county.ig[effect.group]);
+        return Math.max(0, Math.min(0.05, Number(effect.maxBonus) || 0)) * Math.max(0, Math.min(1, (share || 0) / 100));
+    },
+
     getPartyTurnoutMultipliers: function(county) {
         var turnout = county && county.turnout ? county.turnout : null;
         var playerTurnout = turnout && turnout.player ? turnout.player : 1.0;
@@ -980,6 +1005,13 @@ var Counties = {
         if (gameData.selectedParty === 'PSL') multipliers.PSL = playerTurnout;
         if (gameData.selectedParty === 'I') multipliers.I = playerTurnout;
 
+        var self = this;
+        ['D', 'R', 'G', 'L', 'I', 'PSL'].forEach(function(party) {
+            var candidate = gameData.selectedParty === party ? gameData.candidate :
+                (party === 'D' ? gameData.demTicket && gameData.demTicket.pres :
+                (party === 'R' ? gameData.repTicket && gameData.repTicket.pres : gameData.thirdTickets && gameData.thirdTickets[party] && gameData.thirdTickets[party].pres));
+            multipliers[party] += self.getCandidateRegionalTurnoutBonus(candidate, county);
+        });
         return multipliers;
     },
 
@@ -998,6 +1030,23 @@ var Counties = {
         if (normalizedGroup === 'noncollege') return Math.max(0, 1 - _getCountyIgValue(county, 'college'));
         if (normalizedGroup === 'youth') return _getCountyIgValue(county, 'youth');
         if (normalizedGroup === 'seniors') return _getCountyIgValue(county, 'seniors');
+        if (normalizedGroup === 'men') return 0.49;
+        if (normalizedGroup === 'women') return 0.51;
+        if (normalizedGroup === 'early') return 0.45;
+        if (normalizedGroup === 'electionday') return 0.55;
+        if (normalizedGroup === 'age18_29') return Math.max(0, Math.min(1, (_getCountyIgValue(county, 'youth') || 0.12) * 1.35));
+        if (normalizedGroup === 'age18_44') return Math.max(0, Math.min(1, (_getCountyIgValue(county, 'youth') || 0.12) + (_getCountyIgValue(county, 'age25_44') || 0.20)));
+        if (normalizedGroup === 'age65') return _getCountyIgValue(county, 'seniors') || 0.22;
+        if (normalizedGroup === 'whitewcollege') {
+            var whiteShare = Counties.getCountyGroupShare(county, 'white');
+            var collegeShare = _getCountyIgValue(county, 'college') || 0.35;
+            return Math.max(0, Math.min(1, whiteShare * collegeShare));
+        }
+        if (normalizedGroup === 'whitenocollege') {
+            var whiteShareN = Counties.getCountyGroupShare(county, 'white');
+            var collegeShareN = _getCountyIgValue(county, 'college') || 0.35;
+            return Math.max(0, Math.min(1, whiteShareN * (1 - collegeShareN)));
+        }
         if (normalizedGroup === 'white') {
             var nonWhite = _getCountyIgValue(county, 'black') + _getCountyIgValue(county, 'hispanic') +
                 _getCountyIgValue(county, 'asian') + _getCountyIgValue(county, 'native') + _getCountyIgValue(county, 'pacific');
@@ -1253,7 +1302,7 @@ var Counties = {
         return Math.max(0.1, bonus);
     },
     
-    applyRallySpillover: function(targetCountyID, multiplier, customRadius) {
+    applyRallySpillover: function(targetCountyID, multiplier, customRadius, crowdMultiplier) {
         var targetFips = this.normalizeFips(targetCountyID);
         var targetCounty = this.countyData[targetFips];
         if (!targetCounty) return null;
@@ -1327,8 +1376,9 @@ var Counties = {
         }
         
         var scaleFactor = 1;
-        if (totalRawTurnout > this.MAX_RALLY_ATTENDANCE) {
-            scaleFactor = this.MAX_RALLY_ATTENDANCE / totalRawTurnout;
+        var crowdLimit = this.MAX_RALLY_ATTENDANCE;
+        if (totalRawTurnout > crowdLimit) {
+            scaleFactor = crowdLimit / totalRawTurnout;
         }
         
         var totalAppliedRawTurnout = 0;
@@ -1346,8 +1396,9 @@ var Counties = {
                 };
             }
             
-            var scaledBoost = entry.provisionalBoost * scaleFactor;
-            totalAppliedRawTurnout += entry.rawTurnout * scaleFactor;
+            var attendanceScale = scaleFactor * (countyEntry.s === targetCounty.s ? (crowdMultiplier || 1) : 1);
+            var scaledBoost = entry.provisionalBoost * attendanceScale;
+            totalAppliedRawTurnout += entry.rawTurnout * attendanceScale;
             
             if (gameData.selectedParty === 'D' || gameData.selectedParty === 'R') {
                 countyEntry.turnout.player = Math.min(
@@ -1393,6 +1444,9 @@ var Counties = {
         var baseBoost = (typeof PERSUASION_CONSTANTS !== 'undefined' && typeof PERSUASION_CONSTANTS.RALLY_TURNOUT_BOOST === 'number')
             ? PERSUASION_CONSTANTS.RALLY_TURNOUT_BOOST
             : 0.05;
+        var ticket = OpponentAI.getTicket(party);
+        var offices = ticket && ticket.pres ? GroundOps.localOffices(targetFips, ticket.pres.id) : [];
+        var officeCrowd = GroundOps.rallyMultiplier(offices);
         var candidates = [];
         var totalRawTurnout = 0;
 
@@ -1478,8 +1532,9 @@ var Counties = {
                 };
             }
 
-            var scaledBoost = entry.provisionalBoost * scaleFactor;
-            totalAppliedRawTurnout += entry.rawTurnout * scaleFactor;
+            var attendanceScale = scaleFactor * (countyEntry.s === targetCounty.s ? officeCrowd : 1);
+            var scaledBoost = entry.provisionalBoost * attendanceScale;
+            totalAppliedRawTurnout += entry.rawTurnout * attendanceScale;
 
             countyEntry.turnout[turnoutKey] = Math.min(
                 this.MAX_TURNOUT_MULTIPLIER,
@@ -1490,6 +1545,7 @@ var Counties = {
             if (stateCode) affectedStates[stateCode] = true;
         }
 
+        GroundOps.recordOfficeRally(offices);
         return {
             countyCount: candidates.length,
             totalRawTurnout: totalRawTurnout,
@@ -1613,20 +1669,6 @@ var Counties = {
         if (useReportedVotes && county && county.reportedVotes) {
             for (var i = 0; i < parties.length; i++) {
                 votes[parties[i]] = Math.max(0, county.reportedVotes[parties[i]] || 0);
-            }
-            // Election-night district math must never inherit a malformed voter
-            // pool. A county cannot report more ballots than its citizen voting-
-            // age population (or population fallback), even if an imported
-            // registration field is accidentally duplicated by reporting mode.
-            var reportedTotal = parties.reduce(function(sum, party) { return sum + votes[party]; }, 0);
-            var eligibleCap = county.demographics && Number.isFinite(county.demographics.cvap)
-                ? county.demographics.cvap
-                : (Number.isFinite(county.p) ? county.p : 0);
-            if (eligibleCap > 0 && reportedTotal > eligibleCap) {
-                var capScale = eligibleCap / reportedTotal;
-                for (var capIdx = 0; capIdx < parties.length; capIdx++) {
-                    votes[parties[capIdx]] *= capScale;
-                }
             }
             return votes;
         }
@@ -1995,10 +2037,11 @@ var Counties = {
             var candName = (typeof Campaign !== 'undefined') ? Campaign.getCandidateName(candId) : 'Candidate';
             var sup = (typeof Campaign !== 'undefined') ? Campaign.getCandidateSupportPct(candId, code, false) : 0;
             label.textContent = candName + ': ' + sup.toFixed(1) + '% Statewide Support';
-        }else if(mode==='margin'){
-            var state=gameData.states[code];
-            var frozen=gameData.frozenStateMargins&&gameData.frozenStateMargins[code];
-            label.textContent=((frozen&&frozen.marginParty)||state.marginParty||'D')+'+'+Math.abs(frozen?frozen.margin:(state.margin||0)).toFixed(1)+' state poll · county area is not voter weight';
+        }else if(mode==='margin'||mode==='ev'){
+            var state = gameData.states[code];
+            var frozen = gameData.frozenStateMargins && gameData.frozenStateMargins[code];
+            label.textContent = ((frozen && frozen.marginParty) || state.marginParty || 'D') + '+' +
+                Math.abs(frozen ? frozen.margin : (state.margin || 0)).toFixed(1) + ' state poll \u00b7 county area is not voter weight';
         }else label.textContent='';
     },
 
@@ -2406,6 +2449,49 @@ var Counties = {
     },
     
     // Select a county
+    buildPartisanshipCardHTML: function(part, grRaised, fallbackRegVoters) {
+        if (!part) return '';
+        var dPct = (part.regDemPct * 100).toFixed(1);
+        var rPct = (part.regRepPct * 100).toFixed(1);
+        var uPct = (part.regUnaffPct * 100).toFixed(1);
+        var partIndexD = (part.partisanIndexDem * 100).toFixed(1);
+        var partIndexR = (part.partisanIndexRep * 100).toFixed(1);
+        var raisedVal = Number(grRaised) || 0;
+        var grFmt = raisedVal >= 1 ? '$' + raisedVal.toFixed(2) + 'M' : '$' + Math.round(raisedVal * 1000).toLocaleString() + 'K';
+
+        var card = '<div style="background: rgba(0,0,0,0.25); border: 1px solid #444; padding: 8px; margin-bottom: 8px; border-radius: 4px;">' +
+            '<div style="font-size: 0.78rem; font-weight: 700; color: #93c5fd; margin-bottom: 5px;"><i class="fa-solid fa-id-card"></i> PARTY REGISTRATION & PARTISANSHIP</div>' +
+            '<div style="font-size: 0.73rem; color: #ddd; margin-bottom: 2px;">' +
+                'Registered: <strong style="color:#fff;">' + (part.regVoters || fallbackRegVoters || 0).toLocaleString() + '</strong>' +
+            '</div>' +
+            '<div style="font-size: 0.68rem; color: #aaa; margin-bottom: 5px;">' +
+                'Dem: <strong style="color:#67e8f9;">' + (part.regDem ? part.regDem.toLocaleString() : '—') + '</strong> (' + dPct + '%) · ' +
+                'Rep: <strong style="color:#fca5a5;">' + (part.regRep ? part.regRep.toLocaleString() : '—') + '</strong> (' + rPct + '%) · ' +
+                'Unaff: <strong style="color:#d1d5db;">' + (part.regUnaff ? part.regUnaff.toLocaleString() : '—') + '</strong> (' + uPct + '%)' +
+            '</div>' +
+            '<div style="display:flex; gap: 4px; font-size: 0.7rem; margin-bottom: 5px;">' +
+                '<span style="background: rgba(0, 174, 243, 0.25); color: #67e8f9; padding: 2px 5px; border-radius: 3px; flex: 1; text-align: center;">Dem: ' + dPct + '%</span>' +
+                '<span style="background: rgba(232, 27, 35, 0.25); color: #fca5a5; padding: 2px 5px; border-radius: 3px; flex: 1; text-align: center;">Rep: ' + rPct + '%</span>' +
+                '<span style="background: rgba(150, 150, 150, 0.25); color: #d1d5db; padding: 2px 5px; border-radius: 3px; flex: 1; text-align: center;">Unaff: ' + uPct + '%</span>' +
+            '</div>' +
+            '<div style="font-size: 0.69rem; color: #9ca3af;">' +
+                'Historical Partisan Index: <strong style="color:#67e8f9;">D ' + partIndexD + '%</strong> / <strong style="color:#fca5a5;">R ' + partIndexR + '%</strong>' +
+            '</div>';
+
+        if (part.newVotersTotal > 0) {
+            card += '<div style="font-size: 0.68rem; color: #38bdf8; margin-top: 2px;">' +
+                'New Registered This Cycle: <strong>+' + part.newVotersTotal.toLocaleString() + '</strong> (D +' + (part.newVotersDem || 0).toLocaleString() + ', R +' + (part.newVotersRep || 0).toLocaleString() + ')' +
+            '</div>';
+        }
+
+        card += '<div style="font-size: 0.7rem; color: #4ade80; margin-top: 4px;">' +
+            'Local Grassroots Raised: <strong style="color:#fff;">' + grFmt + '</strong>' +
+        '</div>' +
+        '</div>';
+
+        return card;
+    },
+
     selectCounty: function(fips) {
         // Normalize FIPS to match JSON keys (strip leading zeros)
         var normalizedFips = this.normalizeFips(fips);
@@ -2414,6 +2500,8 @@ var Counties = {
         
         // Store selected county (use normalized FIPS)
         gameData.selectedCounty = normalizedFips;
+        var earlyVote = document.getElementById('primary-early-vote');
+        if (earlyVote) earlyVote.hidden = true;
         
         // Show county info in sidebar
         document.getElementById('sp-name').innerText = county.n || 'County';
@@ -2449,116 +2537,18 @@ var Counties = {
             pollVis.innerHTML = Utils.buildCandidateRankedListHTML(pollByParty, prevPollByParty, normalizedFips);
         }
         
-        // Show turnout info & Michigan Model details
         var issuesList = document.getElementById('sp-issues-list');
         if (issuesList) {
             var turnoutRate = this.getCountyTurnoutRateForMode(county, 'turnout');
-            var turnoutLabel = turnoutRate ? (turnoutRate * 100).toFixed(1) + '% of registered' : '—';
-            var turnoutColor = turnoutRate >= 0.7 ? '#198754' : '#ccc';
-            var html = '';
-            
-            // 1. Predictive Model Status Card
-            if (typeof MichiganModel !== 'undefined' && MichiganModel.isInitialized && (typeof Election === 'undefined' || !Election.isSimulating)) {
-                var pred = MichiganModel.getCountyPrediction(county);
-                if (pred) {
-                    var errStr = pred.maxErrorPct !== undefined ? (' · ±' + pred.maxErrorPct + '%') : '';
-                    var uVal = (pred.undecidedPct !== undefined) ? pred.undecidedPct : (pred.predictedShares['Undecided'] || 0);
-                    var trendSensLabel = pred.trendSensitivityLabel || (Math.round((pred.trendSensitivity || 0.45) * 100) + '%');
-                    var baseAnchorPct = 100 - parseInt(trendSensLabel, 10);
-                    html += '<div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); padding: 8px; margin-bottom: 8px; border-radius: 4px;">' +
-                        '<div style="display:flex; justify-content:space-between; align-items:center;">' +
-                            '<strong style="color: #f59e0b; font-size: 0.8rem;"><i class="fa-solid fa-chart-line"></i> PREDICTIVE MODEL</strong>' +
-                            '<span style="font-size: 0.72rem; color: #fbbf24; background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px;">' + pred.accuracyLabel + ' Confidence' + errStr + '</span>' +
-                        '</div>' +
-                        '<div style="font-size: 0.73rem; color: #d1d5db; margin-top: 4px;">' +
-                            'Est. Turnout: <strong style="color:#fff;">' + pred.predictedBallotsCast.toLocaleString() + '</strong> / ' + pred.regVoters.toLocaleString() + ' Reg (' + (pred.predictedTurnoutRate * 100).toFixed(1) + '%) · <span style="color:#fbbf24; font-weight:600;">Undecided: ' + uVal.toFixed(1) + '%</span>' +
-                        '</div>' +
-                        '<div style="font-size: 0.68rem; color: #9ca3af; margin-top: 3px; display:flex; justify-content:space-between;">' +
-                            '<span>Trend Detection: <strong style="color:#60a5fa;">' + trendSensLabel + '</strong></span>' +
-                            '<span>Baseline Anchor: <strong style="color:#cbd5e1;">' + baseAnchorPct + '% '+(typeof PrimaryNative!=='undefined'&&PrimaryNative.active()?'(primary opening model)':'(2020/24)')+'</strong></span>' +
-                        '</div>' +
-                    '</div>';
-                }
-            }
-
-            // 2. Partisanship & Party Registration Data Card (ICPSR historical dataset)
+            var turnoutLabel = Number.isFinite(turnoutRate) ? (turnoutRate * 100).toFixed(1) + '% of registered voters' : 'Unavailable';
+            var html = '<button id="ov-county-profile-button" class="ov-button ov-county-profile-button" type="button" data-ov-action="county-profile">Read County Profile</button>' +
+                '<div class="sidebar-stat"><strong>County Type</strong><span>' + Utils.getDisplayTier(county.t) + '</span></div>' +
+                '<div class="sidebar-stat"><strong>Turnout Propensity</strong><span>' + turnoutLabel + '</span></div>';
             var part = (typeof MichiganModel !== 'undefined' && typeof MichiganModel.getCountyPartisanship === 'function')
                 ? MichiganModel.getCountyPartisanship(county)
                 : (county.partisanship || (typeof MichiganModel !== 'undefined' && MichiganModel.partisanshipData && MichiganModel.partisanshipData[normalizedFips]));
-            if (part) {
-                var dPct = (part.regDemPct * 100).toFixed(1);
-                var rPct = (part.regRepPct * 100).toFixed(1);
-                var uPct = (part.regUnaffPct * 100).toFixed(1);
-                var partIndexD = (part.partisanIndexDem * 100).toFixed(1);
-                var partIndexR = (part.partisanIndexRep * 100).toFixed(1);
-                var grRaised = (typeof MichiganModel !== 'undefined') ? MichiganModel.getCountyGrassrootsTotal(county, 'player') : 0;
-                var grFmt = grRaised >= 1 ? '$' + grRaised.toFixed(2) + 'M' : '$' + Math.round(grRaised * 1000).toLocaleString() + 'K';
-
-                html += '<div style="background: rgba(0,0,0,0.25); border: 1px solid #444; padding: 8px; margin-bottom: 8px; border-radius: 4px;">' +
-                    '<div style="font-size: 0.78rem; font-weight: 700; color: #93c5fd; margin-bottom: 5px;"><i class="fa-solid fa-id-card"></i> PARTY REGISTRATION & PARTISANSHIP</div>' +
-                    '<div style="font-size: 0.73rem; color: #ddd; margin-bottom: 2px;">' +
-                        'Registered: <strong style="color:#fff;">' + (part.regVoters || county.regVoters || 0).toLocaleString() + '</strong>' +
-                    '</div>' +
-                    '<div style="font-size: 0.68rem; color: #aaa; margin-bottom: 5px;">' +
-                        'Dem: <strong style="color:#67e8f9;">' + (part.regDem ? part.regDem.toLocaleString() : '—') + '</strong> (' + dPct + '%) · ' +
-                        'Rep: <strong style="color:#fca5a5;">' + (part.regRep ? part.regRep.toLocaleString() : '—') + '</strong> (' + rPct + '%) · ' +
-                        'Unaff: <strong style="color:#d1d5db;">' + (part.regUnaff ? part.regUnaff.toLocaleString() : '—') + '</strong> (' + uPct + '%)' +
-                    '</div>' +
-                    '<div style="display:flex; gap: 4px; font-size: 0.7rem; margin-bottom: 5px;">' +
-                        '<span style="background: rgba(0, 174, 243, 0.25); color: #67e8f9; padding: 2px 5px; border-radius: 3px; flex: 1; text-align: center;">Dem: ' + dPct + '%</span>' +
-                        '<span style="background: rgba(232, 27, 35, 0.25); color: #fca5a5; padding: 2px 5px; border-radius: 3px; flex: 1; text-align: center;">Rep: ' + rPct + '%</span>' +
-                        '<span style="background: rgba(150, 150, 150, 0.25); color: #d1d5db; padding: 2px 5px; border-radius: 3px; flex: 1; text-align: center;">Unaff: ' + uPct + '%</span>' +
-                    '</div>' +
-                    '<div style="font-size: 0.69rem; color: #9ca3af;">' +
-                        'Historical Partisan Index: <strong style="color:#67e8f9;">D ' + partIndexD + '%</strong> / <strong style="color:#fca5a5;">R ' + partIndexR + '%</strong>' +
-                    '</div>';
-
-                if (part.newVotersTotal > 0) {
-                    html += '<div style="font-size: 0.68rem; color: #38bdf8; margin-top: 2px;">' +
-                        'New Registered This Cycle: <strong>+' + part.newVotersTotal.toLocaleString() + '</strong> (D +' + (part.newVotersDem || 0).toLocaleString() + ', R +' + (part.newVotersRep || 0).toLocaleString() + ')' +
-                    '</div>';
-                }
-
-                html += '<div style="font-size: 0.7rem; color: #4ade80; margin-top: 4px;">' +
-                    'Local Grassroots Raised: <strong style="color:#fff;">' + grFmt + '</strong>' +
-                '</div>' +
-            '</div>';
-            }
-
-            // 3. County Details & Turnout
-            html += '<div style="background: rgba(0,0,0,0.2); padding: 8px; margin-bottom: 8px; border-radius: 4px;"><strong>Turnout Baseline:</strong> <span style="color: ' + turnoutColor + '">' + turnoutLabel + '</span></div>';
-            html += '<div style="background: rgba(0,0,0,0.2); padding: 8px; margin-bottom: 8px; border-radius: 4px;"><strong>Type:</strong> ' + Utils.getDisplayTier(county.t) + '</div>';
-
-            // 4. Michigan Model Simulated Individual Voters Cohort
-            if (typeof MichiganModel !== 'undefined' && typeof MichiganModel.generateCountyVoters === 'function') {
-                var voters = MichiganModel.generateCountyVoters(county, 6);
-                if (voters && voters.length > 0) {
-                    html += '<div style="margin-top: 10px; border-top: 1px solid #444; padding-top: 8px;">' +
-                        '<div style="font-size: 0.78rem; font-weight: 700; color: #f59e0b; margin-bottom: 6px;"><i class="fa-solid fa-users"></i> SIMULATED VOTERS (MICHIGAN MODEL)</div>' +
-                        '<div style="font-size: 0.68rem; color: #aaa; margin-bottom: 8px;">Individual voter agents evaluating candidates, policies & group benefits:</div>' +
-                        '<div style="display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; padding-right: 4px;">';
-                    for (var vi = 0; vi < voters.length; vi++) {
-                        var v = voters[vi];
-                        var pColor = v.pidParty === 'D' ? '#38bdf8' : (v.pidParty === 'R' ? '#f87171' : '#9ca3af');
-                        var decColor = v.decisionClass === 'voter-dem' ? '#38bdf8' : (v.decisionClass === 'voter-rep' ? '#f87171' : (v.decisionClass === 'voter-abstain' ? '#ef4444' : '#fbbf24'));
-                        html += '<div style="background: rgba(0,0,0,0.3); border: 1px solid #333; border-left: 3px solid ' + pColor + '; border-radius: 4px; padding: 6px 8px; font-size: 0.7rem;">' +
-                            '<div style="display: flex; justify-content: space-between; font-weight: 600;">' +
-                                '<span style="color: #fff;">' + v.name + ' (' + v.age + ')</span>' +
-                                '<span style="color: ' + pColor + ';">' + v.pidParty + '</span>' +
-                            '</div>' +
-                            '<div style="color: #9ca3af; font-size: 0.65rem; margin-bottom: 3px;">' + v.occupation + '</div>' +
-                            '<div style="display: flex; gap: 6px; color: #aaa; font-size: 0.64rem; margin-bottom: 3px;">' +
-                                '<span>Cand: ' + v.candAttitude + '</span>' +
-                                '<span>Policy: ' + v.policyAttitude + '</span>' +
-                                '<span>Group: ' + v.groupAttitude + '</span>' +
-                                '<span style="color: #f59e0b;">Enth: ' + v.enthusiasm + '%</span>' +
-                            '</div>' +
-                            '<div style="color: ' + decColor + '; font-weight: 600; font-size: 0.66rem;">→ ' + v.decision + '</div>' +
-                        '</div>';
-                    }
-                    html += '</div></div>';
-                }
-            }
+            var grRaised = (typeof MichiganModel !== 'undefined') ? MichiganModel.getCountyGrassrootsTotal(county, 'player') : 0;
+            html += this.buildPartisanshipCardHTML(part, grRaised, county.regVoters);
 
             issuesList.innerHTML = html;
         }
@@ -2574,8 +2564,10 @@ var Counties = {
                 '<button class="act-btn" onclick="app.closeCountyView()"><span><i class="fa-solid fa-map"></i></span><span>BACK TO MAP</span></button>' +
                 '<button class="act-btn" id="btn-rally-county" onclick="app.countyRally()"><span><img src="images/public-speaker.svg" style="width: 1.5em; height: 1.5em;"></span><span>LOCAL RALLY</span></button>' +
                 '<button class="act-btn" id="btn-townhall-county" onclick="app.countyTownHall()"><span><i class="fa-solid fa-comments" style="font-size: 1.3em;"></i></span><span>TOWN HALL</span></button>' +
+                '<button class="act-btn" id="btn-ground-ops" aria-controls="ground-ops-container" aria-expanded="false" onclick="app.openFieldModal()"><span><i class="fa-solid fa-people-group"></i></span><span>GROUND OPS</span></button>' +
                 '<button class="act-btn" id="btn-tv-ads" onclick="app.toggleTvAdsMode()"><span><i class="fas fa-tv"></i></span><span>TV ADS</span></button>';
             
+            html += '<section id="ground-ops-container" hidden></section>';
             // Surrogate Container (default visible)
             html += '<div id="surrogate-container" style="display: block; grid-column: 1 / -1;">';
             // Inject available surrogates
@@ -2649,6 +2641,7 @@ var Counties = {
             actionGrid.innerHTML = html;
             if (typeof app !== 'undefined' && app.renderTvAdsMode) {
                 app.renderTvAdsMode();
+                app.updateGroundOpsPanel();
             }
         }
         var adTile = document.querySelector('.ad-campaign-tile');
@@ -2821,8 +2814,10 @@ var Counties = {
         }
         var issueFitMultiplier = clamp(0.75 + (totalIssueFit / Math.max(1, priorities.length)) * 0.35, 0.70, 1.45);
         
+        var localOffices = GroundOps.localOffices(county.fips);
+        var officeCrowd = GroundOps.rallyMultiplier(localOffices);
         var finalMultiplier = cooldownMultiplier * surrogateBoost * issueFitMultiplier;
-        var spilloverResult = this.applyRallySpillover(normalizedFips, finalMultiplier);
+        var spilloverResult = this.applyRallySpillover(normalizedFips, finalMultiplier, null, officeCrowd);
         if (!spilloverResult) {
             Utils.showToast("Rally spillover unavailable: missing centroid data.");
             return;
@@ -2832,6 +2827,7 @@ var Counties = {
         gameData.funds -= 0.5;
         Favorability.change(gameData.candidate.id,0.8*finalMultiplier,{countyIds:[normalizedFips],recognition:0.4});
         
+        GroundOps.recordOfficeRally(localOffices);
         var turnoutDisplay = Math.round(spilloverResult.totalAppliedRawTurnout).toLocaleString();
         var countyWord = spilloverResult.countyCount === 1 ? 'county' : 'counties';
         var countyName = county.n || 'County';
@@ -2847,6 +2843,7 @@ var Counties = {
         }
         message += ' (Crowd strongly energized by ' + topIssueName + ' priorities, effectiveness: ' + Math.round(issueFitMultiplier * 100) + '%)';
         
+        if (localOffices.length) message += ' Field organizers boosted in-state attendance by ' + Math.round((officeCrowd - 1) * 100) + '%.';
         Utils.addLog(message);
         Campaign.updateHUD();
         if (typeof Electorate !== 'undefined' && Electorate.invalidate) {
@@ -3146,44 +3143,31 @@ var Counties = {
         var subLine = '';
         var color = '#888';
         
-        if (mode === 'margin') {
-            var pred = (typeof MichiganModel !== 'undefined' && MichiganModel.isInitialized && (typeof Election === 'undefined' || !Election.isSimulating))
-                ? MichiganModel.getCountyPrediction(county) : null;
-            if (pred) {
-                var pColor = (typeof Utils !== 'undefined' && Utils.getPartyColor)
-                    ? Utils.getPartyColor(pred.leader) : (pred.leader === 'D' ? '#00AEF3' : '#E81B23');
-                var marginLabel = (typeof PrimaryNative!=='undefined'&&PrimaryNative.active()?Utils.getCandidateLastName(pred.leader):pred.leader) + '+' + pred.margin.toFixed(1);
-                var errStr = pred.maxErrorPct !== undefined ? (' · ±' + pred.maxErrorPct + '%') : '';
-                var badge = '<div style="font-size: 0.68rem; font-weight: 700; color: #f59e0b; margin-bottom: 3px; letter-spacing: 0.5px;"><i class="fa-solid fa-chart-line"></i> PREDICTIVE MODEL (' + pred.accuracyLabel + ' Confidence' + errStr + ')</div>';
-
-                var shareParts = [];
-                var sortedCandParties = Object.keys(pred.predictedShares).filter(function(cp) {
-                    return cp !== 'Undecided' && pred.predictedShares[cp] > 0.05;
-                }).sort(function(a, b) {
-                    return (pred.predictedShares[b] || 0) - (pred.predictedShares[a] || 0);
-                });
-                for (var si = 0; si < sortedCandParties.length; si++) {
-                    var scp = sortedCandParties[si];
-                    var scColor = (typeof Utils !== 'undefined' && Utils.getPartyColor) ? Utils.getPartyColor(scp) : '#ccc';
-                    shareParts.push('<span style="color:' + scColor + '; font-weight:700;">' + (typeof PrimaryNative!=='undefined'&&PrimaryNative.active()?Utils.getCandidateLastName(scp):scp) + ' ' + pred.predictedShares[scp].toFixed(1) + '%</span>');
+        if (mode === 'margin' || mode === 'primary_elections' || mode === 'lean' || (mode === 'ev' && typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active())) {
+            var isPrimary = typeof PrimaryNative !== 'undefined' && PrimaryNative.active && PrimaryNative.active();
+            if (isPrimary && pollByParty) {
+                var pCandKeys = Object.keys(pollByParty).filter(function(k){ return k !== 'Undecided' && PrimaryCampaign.actor(k); }).sort(function(a, b){ return (pollByParty[b]||0) - (pollByParty[a]||0); });
+                if (pCandKeys.length > 0) {
+                    var pTop1 = pCandKeys[0], pTop2 = pCandKeys[1];
+                    var pAct1 = PrimaryCampaign.actor(pTop1);
+                    var pAct2 = pTop2 ? PrimaryCampaign.actor(pTop2) : null;
+                    var pMargin = (pollByParty[pTop1] || 0) - (pAct2 ? (pollByParty[pTop2] || 0) : 0);
+                    var pLastName = pAct1 ? Utils.getCandidateLastName(pTop1) : pTop1;
+                    var pMarginText = pLastName + ' +' + pMargin.toFixed(1);
+                    color = pAct1 ? pAct1.color : '#888';
+                    detailLine = '<span class="tooltip-leader" style="color: ' + color + '; font-size: 1.05rem; font-weight: 800;">' + pMarginText + '</span>';
+                } else {
+                    detailLine = '<span class="tooltip-leader" style="color: #888">Tied</span>';
                 }
-                var uShare = (pred.undecidedPct !== undefined) ? pred.undecidedPct : pred.predictedShares['Undecided'];
-                if (uShare > 0.05) {
-                    shareParts.push('<span style="color: #fbbf24; font-weight:700;">Und ' + uShare.toFixed(1) + '%</span>');
-                }
-                var shareStr = shareParts.join(' · ');
-
-                detailLine = badge + '<span class="tooltip-leader" style="color: ' + pColor + '">' + marginLabel + '</span>' +
-                    '<div style="font-size: 0.74rem; margin-top: 3px; margin-bottom: 3px;">' + shareStr + '</div>';
-                subLine = '<span class="tooltip-stats">Est. Turnout: ' + pred.predictedBallotsCast.toLocaleString() + ' / ' + pred.regVoters.toLocaleString() + ' (' + (pred.predictedTurnoutRate * 100).toFixed(1) + '%)</span>';
             } else {
                 var marginText = 'N/A';
                 if (pollByParty) {
                     var pVotes = { D: pollByParty.D||0, R: pollByParty.R||0, G: pollByParty.G||0, L: pollByParty.L||0, I: pollByParty.I||0, PSL: pollByParty.PSL||0 };
                     var sorted = Object.keys(pVotes).sort(function(a, b) { return pVotes[b] - pVotes[a]; });
                     var p1 = sorted[0], p2 = sorted[1];
-                    var margin = pVotes[p1] - pVotes[p2];
-                    marginText = p1 + '+' + margin.toFixed(1);
+                    var margin = (pVotes[p1] || 0) - (pVotes[p2] || 0);
+                    var leadCand = (typeof Utils !== 'undefined' && Utils.getCandidateLastName) ? Utils.getCandidateLastName(p1) : p1;
+                    marginText = leadCand + ' +' + margin.toFixed(1);
                     color = (typeof Utils !== 'undefined' && Utils.getPartyColor) ? Utils.getPartyColor(p1) : (p1 === 'D' ? '#00AEF3' : '#E81B23');
                 } else {
                     var totals = this.calculateCountyVoteTotals(county, { reportingFactor: 1, decidedMultiplier: 1, errorFactor: 1 });
@@ -3194,12 +3178,18 @@ var Counties = {
                         var sorted = Object.keys(cVotes).sort(function(a, b) { return cVotes[b] - cVotes[a]; });
                         var p1 = sorted[0], p2 = sorted[1];
                         var fallbackMargin = ((cVotes[p1] - cVotes[p2]) / total) * 100;
-                        marginText = p1 + '+' + fallbackMargin.toFixed(1);
+                        var leadCand = (typeof Utils !== 'undefined' && Utils.getCandidateLastName) ? Utils.getCandidateLastName(p1) : p1;
+                        marginText = leadCand + ' +' + fallbackMargin.toFixed(1);
                         color = (typeof Utils !== 'undefined' && Utils.getPartyColor) ? Utils.getPartyColor(p1) : (p1 === 'D' ? '#00AEF3' : '#E81B23');
                     }
                 }
-                detailLine = '<span class="tooltip-leader" style="color: ' + color + '">' + marginText + '</span>';
+                detailLine = '<span class="tooltip-leader" style="color: ' + color + '; font-size: 1.05rem; font-weight: 800;">' + marginText + '</span>';
             }
+        } else if (mode === 'general_preview' && typeof PrimaryNative !== 'undefined' && PrimaryNative.getCountyGeneralPreview) {
+            var gp = PrimaryNative.getCountyGeneralPreview(county);
+            var leadText = gp.leaderName + ' +' + Math.abs(gp.margin).toFixed(1);
+            detailLine = '<span class="tooltip-leader" style="color: ' + gp.color + '; font-size: 1.05rem; font-weight: 800;">' + leadText + '</span>';
+            subLine = '<span class="tooltip-stats">Early General Projection · ' + gp.candDName + ' vs ' + gp.candRName + '</span>';
         } else if (mode === 'ev') {
             var stateCode = county.stateCode || this.getStateCodeFromFips(this.normalizeFips(fips).substring(0, 2));
             var ev = stateCode && gameData.states[stateCode] ? gameData.states[stateCode].ev : 0;
@@ -3282,6 +3272,7 @@ var Counties = {
     
     // Close county view
     closeCountyView: function() {
+        if (typeof app !== 'undefined') app.fieldPanelOpen = false;
         var stateToRestore = this.currentState || gameData.selectedState;
         document.getElementById('county-view-wrapper').classList.add('hidden');
         document.getElementById('us-map-wrapper').classList.remove('hidden');
